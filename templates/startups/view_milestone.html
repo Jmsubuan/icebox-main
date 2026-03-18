@@ -34,7 +34,7 @@
         border: none;
         font-size: 22px;
         cursor: pointer;
-        color: rgba(255,255,255,0.95);
+        color: rgba(255, 255, 255, 0.95);
         padding: 6px;
         width: 36px;
         height: 36px;
@@ -56,7 +56,7 @@
         transform: translateX(-50%);
         width: 6px;
         height: 100%;
-        background: rgba(255,255,255,0.12);
+        background: rgba(255, 255, 255, 0.12);
         top: 0;
         border-radius: 4px;
     }
@@ -98,16 +98,27 @@
         justify-content: center;
         background: #fff;
         color: #222;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-        border: 2px solid rgba(0,0,0,0.06);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+        border: 2px solid rgba(0, 0, 0, 0.06);
         z-index: 12;
         font-weight: 700;
         font-size: 14px;
     }
 
-    .timeline-dot.completed { background: #28a745; color: #fff; }
-    .timeline-dot.pending { background: #ffc107; color: #222; }
-    .timeline-dot.not-started { background: rgba(255,255,255,0.9); color: #333; }
+    .timeline-dot.completed {
+        background: #28a745;
+        color: #fff;
+    }
+
+    .timeline-dot.pending {
+        background: #ffc107;
+        color: #222;
+    }
+
+    .timeline-dot.not-started {
+        background: rgba(255, 255, 255, 0.9);
+        color: #333;
+    }
 
     /* Card style */
     .timeline-content {
@@ -115,13 +126,22 @@
         color: #111;
         padding: 16px 18px;
         border-radius: 10px;
-        box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
         min-height: 64px;
         display: inline-block;
     }
 
-    .timeline-date { font-weight: 700; color: #111; margin-bottom: 6px; }
-    .timeline-name { color: #666; font-size: 14px; margin: 0; }
+    .timeline-date {
+        font-weight: 700;
+        color: #111;
+        margin-bottom: 6px;
+    }
+
+    .timeline-name {
+        color: #666;
+        font-size: 14px;
+        margin: 0;
+    }
 
     .add-deliverable-btn {
         position: absolute;
@@ -139,23 +159,38 @@
         cursor: pointer;
         font-size: 26px;
         color: #0058d6;
-        box-shadow: 0 8px 18px rgba(0,0,0,0.2);
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
     }
 
-    .add-deliverable-text { text-align: center; color: rgba(255,255,255,0.85); margin-top: 56px; font-weight: 700; }
+    .add-deliverable-text {
+        text-align: center;
+        color: rgba(255, 255, 255, 0.85);
+        margin-top: 56px;
+        font-weight: 700;
+    }
 
     @media (max-width: 900px) {
+
         .timeline-item:nth-child(odd) .timeline-content,
-        .timeline-item:nth-child(even) .timeline-content { width: calc(100% - 80px); }
-        .timeline::before { left: 20px; }
-        .timeline-dot { left: 20px; transform: translateX(0); }
+        .timeline-item:nth-child(even) .timeline-content {
+            width: calc(100% - 80px);
+        }
+
+        .timeline::before {
+            left: 20px;
+        }
+
+        .timeline-dot {
+            left: 20px;
+            transform: translateX(0);
+        }
     }
 </style>
 
 <div class="mb-lg">
     <a href="{% url 'view_startup' startup.id %}" class="text-accent hover:underline flex items-center gap-sm">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
+            <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
         Back to {{ startup.name }}
     </a>
@@ -170,7 +205,8 @@
         </svg>
         <div>
             <p class="font-semibold text-accent">This milestone is locked</p>
-            <p class="text-sm text-muted">You can only view this content. Complete the previous milestone to make changes.</p>
+            <p class="text-sm text-muted">You can only view this content. Complete the previous milestone to make
+                changes.</p>
         </div>
     </div>
 </div>
@@ -182,386 +218,1129 @@
         <button class="close-btn" onclick="window.history.back()">✕</button>
     </div>
 
-    <div class="timeline">
-        {% for deliverable in deliverables %}
-        <div class="timeline-item" onclick="openDeliverableModal({{ deliverable.id }}, '{{ deliverable.name|escapejs }}', '{{ deliverable.status }}', '{{ deliverable.requirements|escapejs }}', '{{ deliverable.due_date|date:'m/d/Y' }}', '{% if deliverable.admin_file %}{{ deliverable.admin_file.url|escapejs }}{% endif %}', '{% if deliverable.upload_file %}{{ deliverable.upload_file.url|escapejs }}{% endif %}')" style="cursor: pointer;">
-            <div class="timeline-dot {% if deliverable.status == 'approved' %}completed{% elif deliverable.status == 'submitted' %}pending{% elif deliverable.status == 'rejected' %}rejected{% else %}not-started{% endif %}">
-                {% if deliverable.status == 'approved' %}
-                    ✓
-                {% elif deliverable.status == 'submitted' %}
-                    ⊙
-                {% elif deliverable.status == 'rejected' %}
-                    ✕
-                {% else %}
-                    ○
-                {% endif %}
+    <!-- Milestone Progress Bar -->
+    <div style="margin-bottom: 40px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span style="font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.9);">Milestone Progress</span>
+            <span style="font-size: 14px; font-weight: bold; color: #fff;">{{ milestone.progress_percentage }}%</span>
+        </div>
+        <div
+            style="width: 100%; height: 12px; background: rgba(255,255,255,0.2); border-radius: 6px; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);">
+            <div
+                style="height: 100%; width: {{ milestone.progress_percentage }}%; background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%); border-radius: 6px; transition: width 1s ease-in-out; box-shadow: 0 0 10px rgba(0,242,254,0.5);">
             </div>
-            <div class="timeline-content">
-                <div class="timeline-date">
-                    {% if deliverable.due_date %}
-                        {{ deliverable.due_date|date:"M d, Y" }}
+        </div>
+    </div>
+
+    <div class="timeline">
+        <div class="timeline">
+            {% for d in deliverables_data %}
+            <div class="timeline-item" data-id="{{ d.obj.id }}" data-name="{{ d.obj.name }}"
+                data-status="{{ d.obj.status }}" data-reqs="{{ d.obj.requirements|escapejs }}"
+                data-due="{{ d.obj.due_date|date:'Y-m-d'|default:'' }}" data-admin-files="{{ d.admin_files_json }}"
+                data-incubatee-files="{{ d.incubatee_files_json }}" data-rls="{{ d.rls_json }}"
+                data-global-template="{{ d.global_template_file_json }}"
+                data-comments="{{ d.comments_json }}" onclick="openDeliverableModalFromData(this)"
+                style="cursor: pointer;">
+                <div
+                    class="timeline-dot {% if d.obj.status == 'approved' %}completed{% elif d.obj.status == 'submitted' %}pending{% elif d.obj.status == 'rejected' %}rejected{% else %}not-started{% endif %}">
+                    {% if d.obj.status == 'approved' %}
+                    ✓
+                    {% elif d.obj.status == 'submitted' %}
+                    ⊙
+                    {% elif d.obj.status == 'rejected' %}
+                    ✕
                     {% else %}
-                        {{ deliverable.uploaded_at|date:"M d, Y" }}
+                    ○
                     {% endif %}
                 </div>
-                <p class="timeline-name">• {{ deliverable.name }}</p>
+                <div class="timeline-content">
+                    <div class="timeline-date">
+                        {% if d.obj.due_date %}
+                        {{ d.obj.due_date|date:"M d, Y" }}
+                        {% else %}
+                        No Due Date
+                        {% endif %}
+                    </div>
+                    <p class="timeline-name">• {{ d.obj.name }}</p>
+                </div>
             </div>
-        </div>
-        {% endfor %}
+            {% endfor %}
 
-        {% if user.role == 'admin' or user.role == 'super_admin' %}
-        <div class="add-deliverable-btn" title="Add Deliverable">+</div>
-        <div class="add-deliverable-text">Add Deliverable</div>
-        {% endif %}
+            {% if user.role == 'admin' or user.role == 'super_admin' %}
+            <div class="add-deliverable-btn" title="Add Deliverable">+</div>
+            <div class="add-deliverable-text">Add Deliverable</div>
+            {% endif %}
+        </div>
     </div>
-</div>
 
-<!-- Deliverable Modal -->
-<div id="deliverableModal" class="modal" style="display: none;">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="modalTitle">Edit Deliverable</h2>
-            <button class="modal-close" onclick="closeDeliverableModal()">&times;</button>
-        </div>
+    <!-- Deliverable Modal -->
+    <div id="deliverableModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <form id="deliverableDetailsForm" method="post" action="">
+                {% csrf_token %}
+                <input type="hidden" name="action" id="modalActionInput" value="save">
 
-        <div class="modal-body">
-            <div class="modal-grid">
-                <!-- Left Column -->
-                <div class="modal-column">
-                    <!-- Admin Files Section (files attached by admins/super_admins) -->
-                    <div class="modal-section">
-                        <div class="file-box admin" id="adminFileBox">
-                            <div id="adminFileLink">📄 No Admin File Attached</div>
+                <div class="modal-header">
+                    <h2 id="modalTitle">Edit Deliverable</h2>
+                    <button type="button" class="modal-close" onclick="closeDeliverableModal()">&times;</button>
+                </div>
 
-                            {% if user.role == 'admin' or user.role == 'super_admin' %}
-                            <form id="adminUploadForm" method="post" enctype="multipart/form-data" style="margin-top:10px;">
-                                {% csrf_token %}
-                                <input type="file" name="file" id="adminFileInput">
-                                <button type="submit" class="btn btn-small">Upload (Admin)</button>
-                            </form>
-                            {% endif %}
+                <div class="modal-body">
+                    <div class="modal-grid">
+                        <!-- Left Column -->
+                        <div class="modal-column">
+                            <!-- Admin Files Section (files attached by admins/super_admins) -->
+                            <div class="modal-section">
+                                <div class="file-box admin" id="adminFileBox">
+                                    <div id="adminFileLink">📄 No startup-specific Admin File attached</div>
+
+                                    {% if user.role == 'admin' or user.role == 'super_admin' %}
+                                    <div id="adminUploadWrapper" style="margin-top:10px;">
+                                        {% csrf_token %}
+                                        <input type="file" name="file" id="adminFileInput" form="adminUploadForm"
+                                            style="display: none;"
+                                            onchange="uploadFilesAsync(event, document.getElementById('adminUploadForm'), 'admin', this);"
+                                            multiple>
+                                        <label for="adminFileInput" class="btn btn-small"
+                                            style="cursor: pointer; display: inline-block;">
+                                            Upload (Admin)
+                                        </label>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div id="globalTemplateFileContainer" style="display: none; margin-top: 10px;"></div>
+                            </div>
+
+                            <!-- Readiness Levels -->
+                            <div class="modal-section">
+                                <h3>Readiness Levels</h3>
+                                <div class="readiness-grid">
+                                    <div>
+                                        <label
+                                            style="display: flex; align-items: center; gap: 8px; font-weight: bold; cursor: pointer;">
+                                            {% if user.role == 'incubatee' %}
+                                            <input type="checkbox" id="trlCheckbox"
+                                                onchange="toggleReadinessSelect(this, 'trlSelect')" disabled>
+                                            TRL
+                                            {% else %}
+                                            <input type="checkbox" id="trlCheckbox" name="trl_checked"
+                                                onchange="toggleReadinessSelect(this, 'trlSelect')">
+                                            TRL
+                                            {% endif %}
+                                        </label>
+                                        <div style="display: flex; gap: 10px; margin-top: 5px;">
+                                            {% if user.role in "admin,super_admin" %}
+                                            <select id="trlSelect" name="trl_level" class="form-control"
+                                                style="display: none;" disabled>
+                                                {% else %}
+                                                <select id="trlSelect" name="trl_level" class="form-control"
+                                                    style="display: none;">
+                                                    {% endif %}
+                                                    <option>Incubatee Level</option>
+                                                    <option value="Level 1">Level 1</option>
+                                                    <option value="Level 2">Level 2</option>
+                                                    <option value="Level 3">Level 3</option>
+                                                </select>
+                                                {% if user.role == 'incubatee' %}
+                                                <select id="trlAdminSelect" name="trl_admin_level" class="form-control"
+                                                    style="display: none;" disabled>
+                                                    {% else %}
+                                                    <select id="trlAdminSelect" name="trl_admin_level"
+                                                        class="form-control" style="display: none;">
+                                                        {% endif %}
+                                                        <option>Admin Verdict</option>
+                                                        <option value="Level 1">Level 1</option>
+                                                        <option value="Level 2">Level 2</option>
+                                                        <option value="Level 3">Level 3</option>
+                                                    </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label
+                                            style="display: flex; align-items: center; gap: 8px; font-weight: bold; cursor: pointer;">
+                                            {% if user.role == 'incubatee' %}
+                                            <input type="checkbox" id="crlCheckbox"
+                                                onchange="toggleReadinessSelect(this, 'crlSelect')" disabled>
+                                            CRL
+                                            {% else %}
+                                            <input type="checkbox" id="crlCheckbox" name="crl_checked"
+                                                onchange="toggleReadinessSelect(this, 'crlSelect')">
+                                            CRL
+                                            {% endif %}
+                                        </label>
+                                        <div style="display: flex; gap: 10px; margin-top: 5px;">
+                                            {% if user.role in "admin,super_admin" %}
+                                            <select id="crlSelect" name="crl_level" class="form-control"
+                                                style="display: none;" disabled>
+                                                {% else %}
+                                                <select id="crlSelect" name="crl_level" class="form-control"
+                                                    style="display: none;">
+                                                    {% endif %}
+                                                    <option>Incubatee Level</option>
+                                                    <option value="Level 1">Level 1</option>
+                                                    <option value="Level 2">Level 2</option>
+                                                    <option value="Level 3">Level 3</option>
+                                                </select>
+                                                {% if user.role == 'incubatee' %}
+                                                <select id="crlAdminSelect" name="crl_admin_level" class="form-control"
+                                                    style="display: none;" disabled>
+                                                    {% else %}
+                                                    <select id="crlAdminSelect" name="crl_admin_level"
+                                                        class="form-control" style="display: none;">
+                                                        {% endif %}
+                                                        <option>Admin Verdict</option>
+                                                        <option value="Level 1">Level 1</option>
+                                                        <option value="Level 2">Level 2</option>
+                                                        <option value="Level 3">Level 3</option>
+                                                    </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label
+                                            style="display: flex; align-items: center; gap: 8px; font-weight: bold; cursor: pointer;">
+                                            {% if user.role == 'incubatee' %}
+                                            <input type="checkbox" id="brlCheckbox"
+                                                onchange="toggleReadinessSelect(this, 'brlSelect')" disabled>
+                                            BRL
+                                            {% else %}
+                                            <input type="checkbox" id="brlCheckbox" name="brl_checked"
+                                                onchange="toggleReadinessSelect(this, 'brlSelect')">
+                                            BRL
+                                            {% endif %}
+                                        </label>
+                                        <div style="display: flex; gap: 10px; margin-top: 5px;">
+                                            {% if user.role in "admin,super_admin" %}
+                                            <select id="brlSelect" name="brl_level" class="form-control"
+                                                style="display: none;" disabled>
+                                                {% else %}
+                                                <select id="brlSelect" name="brl_level" class="form-control"
+                                                    style="display: none;">
+                                                    {% endif %}
+                                                    <option>Incubatee Level</option>
+                                                    <option value="Level 1">Level 1</option>
+                                                    <option value="Level 2">Level 2</option>
+                                                    <option value="Level 3">Level 3</option>
+                                                </select>
+                                                {% if user.role == 'incubatee' %}
+                                                <select id="brlAdminSelect" name="brl_admin_level" class="form-control"
+                                                    style="display: none;" disabled>
+                                                    {% else %}
+                                                    <select id="brlAdminSelect" name="brl_admin_level"
+                                                        class="form-control" style="display: none;">
+                                                        {% endif %}
+                                                        <option>Admin Verdict</option>
+                                                        <option value="Level 1">Level 1</option>
+                                                        <option value="Level 2">Level 2</option>
+                                                        <option value="Level 3">Level 3</option>
+                                                    </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label
+                                            style="display: flex; align-items: center; gap: 8px; font-weight: bold; cursor: pointer;">
+                                            {% if user.role == 'incubatee' %}
+                                            <input type="checkbox" id="frlCheckbox"
+                                                onchange="toggleReadinessSelect(this, 'frlSelect')" disabled>
+                                            FRL
+                                            {% else %}
+                                            <input type="checkbox" id="frlCheckbox" name="frl_checked"
+                                                onchange="toggleReadinessSelect(this, 'frlSelect')">
+                                            FRL
+                                            {% endif %}
+                                        </label>
+                                        <div style="display: flex; gap: 10px; margin-top: 5px;">
+                                            {% if user.role in "admin,super_admin" %}
+                                            <select id="frlSelect" name="frl_level" class="form-control"
+                                                style="display: none;" disabled>
+                                                {% else %}
+                                                <select id="frlSelect" name="frl_level" class="form-control"
+                                                    style="display: none;">
+                                                    {% endif %}
+                                                    <option>Incubatee Level</option>
+                                                    <option value="Level 1">Level 1</option>
+                                                    <option value="Level 2">Level 2</option>
+                                                    <option value="Level 3">Level 3</option>
+                                                </select>
+                                                {% if user.role == 'incubatee' %}
+                                                <select id="frlAdminSelect" name="frl_admin_level" class="form-control"
+                                                    style="display: none;" disabled>
+                                                    {% else %}
+                                                    <select id="frlAdminSelect" name="frl_admin_level"
+                                                        class="form-control" style="display: none;">
+                                                        {% endif %}
+                                                        <option>Admin Verdict</option>
+                                                        <option value="Level 1">Level 1</option>
+                                                        <option value="Level 2">Level 2</option>
+                                                        <option value="Level 3">Level 3</option>
+                                                    </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Comments -->
+                            <div class="modal-section fb-comments-section">
+                                <div class="fb-comment-header">Comments</div>
+                                <div id="commentsList" class="fb-comments-list">
+                                    <!-- Comments will be injected here via JS -->
+                                </div>
+                                <div class="fb-comment-box">
+                                    <div class="fb-avatar">👤</div>
+                                    <div class="fb-input-wrapper">
+                                        <textarea class="fb-textarea" name="comment" placeholder="Write a comment..."
+                                            rows="1"
+                                            oninput="this.style.height = '';this.style.height = this.scrollHeight + 'px'"></textarea>
+                                        <button type="submit" class="fb-send-btn" title="Send Comment"
+                                            onclick="document.getElementById('modalActionInput').value='save';">
+                                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Readiness Levels -->
-                    <div class="modal-section">
-                        <h3>Readiness Levels</h3>
-                        <div class="readiness-grid">
-                            <div>
-                                <label>TRL</label>
-                                <select class="form-control">
-                                    <option>Select Level</option>
-                                    <option>Level 1</option>
-                                    <option>Level 2</option>
-                                    <option>Level 3</option>
-                                </select>
+                        <!-- Right Column -->
+                        <div class="modal-column">
+                            <!-- Incubatee Attached File -->
+                            <div class="modal-section">
+                                <div class="file-box incubatee" id="incubateeFileBox">
+                                    <div id="incubateeFileLink">📎 No File Submitted</div>
+
+                                    {% if user.role == 'incubatee' %}
+                                    <div id="incubateeUploadWrapper" style="margin-top:10px;">
+                                        {% csrf_token %}
+                                        <!-- Hidden file input that auto-submits on file selection -->
+                                        <input type="file" name="file" id="incubateeFileInput"
+                                            form="incubateeUploadForm" style="display: none;"
+                                            onchange="uploadFilesAsync(event, this.form, 'incubatee', this);" multiple>
+
+                                        <!-- Custom styled Upload button tied to the hidden input -->
+                                        <label for="incubateeFileInput" class="btn btn-small"
+                                            style="cursor: pointer; display: inline-block;">
+                                            Upload File
+                                        </label>
+                                    </div>
+                                    {% endif %}
+                                </div>
                             </div>
-                            <div>
-                                <label>CRL</label>
-                                <select class="form-control">
-                                    <option>Select Level</option>
-                                    <option>Level 1</option>
-                                    <option>Level 2</option>
-                                    <option>Level 3</option>
-                                </select>
+
+                            <!-- Due Date -->
+                            <div class="modal-section">
+                                <label>Due Date:</label>
+                                {% if user.role == 'incubatee' %}
+                                <input type="date" id="dueDate" class="form-control" placeholder="mm/dd/yyyy" disabled>
+                                {% else %}
+                                <input type="date" id="dueDate" name="due_date" class="form-control"
+                                    placeholder="mm/dd/yyyy">
+                                {% endif %}
                             </div>
-                            <div>
-                                <label>BRL</label>
-                                <select class="form-control">
-                                    <option>Select Level</option>
-                                    <option>Level 1</option>
-                                    <option>Level 2</option>
-                                    <option>Level 3</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label>FRL</label>
-                                <select class="form-control">
-                                    <option>Select Level</option>
-                                    <option>Level 1</option>
-                                    <option>Level 2</option>
-                                    <option>Level 3</option>
-                                </select>
+
+                            <!-- Requirements -->
+                            <div class="modal-section">
+                                <label>Requirements:</label>
+                                {% if user.role == 'incubatee' %}
+                                <textarea id="requirements" class="form-control" placeholder="Enter requirements..."
+                                    rows="5" disabled></textarea>
+                                {% else %}
+                                <textarea id="requirements" name="requirements" class="form-control"
+                                    placeholder="Enter requirements..." rows="5"></textarea>
+                                {% endif %}
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Comments -->
-                    <div class="modal-section">
-                        <label>Comments:</label>
-                        <textarea class="form-control" placeholder="Add comments..." rows="3"></textarea>
                     </div>
                 </div>
 
-                <!-- Right Column -->
-                <div class="modal-column">
-                    <!-- Incubatee Attached File -->
-                    <div class="modal-section">
-                        <div class="file-box incubatee" id="incubateeFileBox">
-                            <div id="incubateeFileLink">📎 No File Submitted</div>
-
-                            {% if user.role == 'incubatee' %}
-                            <form id="incubateeUploadForm" method="post" enctype="multipart/form-data" style="margin-top:10px;">
-                                {% csrf_token %}
-                                <input type="file" name="file" id="incubateeFileInput">
-                                <button type="submit" class="btn btn-small">Submit File</button>
-                            </form>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Due Date -->
-                    <div class="modal-section">
-                        <label>Due Date:</label>
-                        <input type="date" id="dueDate" class="form-control" placeholder="mm/dd/yyyy">
-                    </div>
-
-                    <!-- Requirements -->
-                    <div class="modal-section">
-                        <label>Requirements:</label>
-                        <textarea id="requirements" class="form-control" placeholder="Enter requirements..." rows="5"></textarea>
-                    </div>
+                <div class="modal-footer" id="modalActions">
+                    <button type="submit" class="btn-done" id="btnSaveOnly"
+                        onclick="document.getElementById('modalActionInput').value='save';"
+                        style="display: none;">Done</button>
+                    <button type="submit" class="btn-revision" id="btnRevision"
+                        onclick="document.getElementById('modalActionInput').value='revision';"
+                        style="display: none;">Ask
+                        for
+                        Revision</button>
+                    <button type="submit" class="btn-done" id="btnMarkDone"
+                        onclick="document.getElementById('modalActionInput').value='done';" style="display: none;">Mark
+                        as
+                        Done</button>
                 </div>
-            </div>
+            </form>
+
+            <!-- Hidden explicit forms for file uploads -->
+            <form id="incubateeUploadForm" method="post" enctype="multipart/form-data" style="display:none;">
+                {% csrf_token %}
+            </form>
+            <form id="adminUploadForm" method="post" enctype="multipart/form-data" style="display:none;">
+                {% csrf_token %}
+            </form>
         </div>
 
-        <div class="modal-footer">
-            <button class="btn-revision" onclick="askForRevision()">Ask for Revision</button>
-            <button class="btn-done" onclick="markAsDone()">Mark as Done</button>
-        </div>
-    </div>
-</div>
+        <style>
+            .modal {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 1000;
+            }
 
-<style>
-    .modal {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0,0,0,0.5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-    }
+            .modal-content {
+                background: linear-gradient(135deg, #0066ff 0%, #0052cc 100%);
+                border-radius: 20px;
+                padding: 30px;
+                max-width: 900px;
+                width: 90%;
+                max-height: 90vh;
+                overflow-y: auto;
+                color: #000;
+            }
 
-    .modal-content {
-        background: linear-gradient(135deg, #0066ff 0%, #0052cc 100%);
-        border-radius: 20px;
-        padding: 30px;
-        max-width: 900px;
-        width: 90%;
-        max-height: 90vh;
-        overflow-y: auto;
-        color: #000;
-    }
+            .modal-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 20px;
+            }
 
-    .modal-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 20px;
-    }
+            .modal-header h2 {
+                margin: 0;
+                font-size: 24px;
+                font-weight: bold;
+            }
 
-    .modal-header h2 {
-        margin: 0;
-        font-size: 24px;
-        font-weight: bold;
-    }
+            .modal-close {
+                background: none;
+                border: none;
+                font-size: 28px;
+                cursor: pointer;
+                color: #000;
+                padding: 0;
+                width: 30px;
+                height: 30px;
+            }
 
-    .modal-close {
-        background: none;
-        border: none;
-        font-size: 28px;
-        cursor: pointer;
-        color: #000;
-        padding: 0;
-        width: 30px;
-        height: 30px;
-    }
+            .modal-body {
+                margin-bottom: 20px;
+            }
 
-    .modal-body {
-        margin-bottom: 20px;
-    }
+            .modal-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+            }
 
-    .modal-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 20px;
-    }
+            .modal-section {
+                margin-bottom: 20px;
+            }
 
-    .modal-section {
-        margin-bottom: 20px;
-    }
+            .modal-section h3 {
+                margin: 0 0 10px 0;
+                font-size: 14px;
+            }
 
-    .modal-section h3 {
-        margin: 0 0 10px 0;
-        font-size: 14px;
-    }
+            .modal-section label {
+                display: block;
+                margin-bottom: 8px;
+                font-weight: bold;
+                font-size: 14px;
+            }
 
-    .modal-section label {
-        display: block;
-        margin-bottom: 8px;
-        font-weight: bold;
-        font-size: 14px;
-    }
+            .file-box {
+                padding: 20px;
+                border-radius: 10px;
+                text-align: center;
+                font-weight: bold;
+            }
 
-    .file-box {
-        padding: 20px;
-        border-radius: 10px;
-        text-align: center;
-        font-weight: bold;
-    }
+            .file-box.no-file {
+                background: #ccc;
+                color: #666;
+            }
 
-    .file-box.no-file {
-        background: #ccc;
-        color: #666;
-    }
+            .file-box.attached {
+                background: #fff;
+                color: #666;
+            }
 
-    .file-box.attached {
-        background: #fff;
-        color: #666;
-    }
+            .readiness-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
 
-    .readiness-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-    }
+            .readiness-grid div {
+                display: flex;
+                flex-direction: column;
+            }
 
-    .readiness-grid div {
-        display: flex;
-        flex-direction: column;
-    }
+            .readiness-grid label {
+                font-size: 12px;
+                margin-bottom: 5px;
+            }
 
-    .readiness-grid label {
-        font-size: 12px;
-        margin-bottom: 5px;
-    }
+            .form-control {
+                padding: 8px 12px;
+                border: none;
+                border-radius: 5px;
+                font-size: 14px;
+            }
 
-    .form-control {
-        padding: 8px 12px;
-        border: none;
-        border-radius: 5px;
-        font-size: 14px;
-    }
+            textarea.form-control {
+                font-family: inherit;
+                resize: vertical;
+            }
 
-    textarea.form-control {
-        font-family: inherit;
-        resize: vertical;
-    }
+            .modal-footer {
+                display: flex;
+                justify-content: center;
+                gap: 20px;
+                padding-top: 20px;
+                border-top: 2px solid rgba(255, 255, 255, 0.2);
+            }
 
-    .modal-footer {
-        display: flex;
-        justify-content: center;
-        gap: 20px;
-        padding-top: 20px;
-        border-top: 2px solid rgba(255,255,255,0.2);
-    }
+            .btn-revision {
+                background: #ffc107;
+                color: #000;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 25px;
+                font-weight: bold;
+                font-size: 14px;
+                cursor: pointer;
+                transition: all 0.3s;
+            }
 
-    .btn-revision {
-        background: #ffc107;
-        color: #000;
-        border: none;
-        padding: 12px 30px;
-        border-radius: 25px;
-        font-weight: bold;
-        font-size: 14px;
-        cursor: pointer;
-        transition: all 0.3s;
-    }
+            .btn-revision:hover {
+                background: #ffb300;
+                transform: scale(1.05);
+            }
 
-    .btn-revision:hover {
-        background: #ffb300;
-        transform: scale(1.05);
-    }
+            .btn-done {
+                background: #28a745;
+                color: #fff;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 25px;
+                font-weight: bold;
+                font-size: 14px;
+                cursor: pointer;
+                transition: all 0.3s;
+            }
 
-    .btn-done {
-        background: #28a745;
-        color: #fff;
-        border: none;
-        padding: 12px 30px;
-        border-radius: 25px;
-        font-weight: bold;
-        font-size: 14px;
-        cursor: pointer;
-        transition: all 0.3s;
-    }
+            .btn-done:hover {
+                background: #218838;
+                transform: scale(1.05);
+            }
 
-    .btn-done:hover {
-        background: #218838;
-        transform: scale(1.05);
-    }
+            .fb-comments-section {
+                background: #ffffff;
+                border-radius: 12px;
+                padding: 16px;
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+                color: #050505;
+                max-height: 400px;
+                display: flex;
+                flex-direction: column;
+            }
 
-    @media (max-width: 768px) {
-        .modal-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-</style>
+            .fb-comment-header {
+                font-size: 15px;
+                font-weight: 600;
+                margin-bottom: 12px;
+                flex-shrink: 0;
+            }
 
-<script>
-function openDeliverableModal(id, name, status, requirements, dueDate, adminFileUrl, uploadFileUrl) {
-    // Show modal and populate fields
-    document.getElementById('deliverableModal').style.display = 'flex';
-    document.getElementById('modalTitle').textContent = 'Edit - ' + name;
-    document.getElementById('requirements').value = requirements || '';
-    if (dueDate && dueDate !== 'Invalid date') {
-        document.getElementById('dueDate').value = dueDate;
-    }
+            .fb-comments-list {
+                flex-grow: 1;
+                overflow-y: auto;
+                margin-bottom: 12px;
+                padding-right: 8px;
+                /* For scrollbar breathing room */
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
 
-    const modal = document.getElementById('deliverableModal');
-    modal.dataset.deliverableId = id;
+            /* Facebook bubble styling for individual comments */
+            .fb-comment-item {
+                display: flex;
+                gap: 8px;
+                align-items: flex-start;
+            }
 
-    // Admin file link
-    const adminLinkEl = document.getElementById('adminFileLink');
-    if (adminFileUrl && adminFileUrl.length > 0) {
-        adminLinkEl.innerHTML = `<a href="${adminFileUrl}" target="_blank" rel="noopener">📄 Preview Admin File</a>`;
-    } else {
-        adminLinkEl.textContent = '📄 No Admin File Attached';
-    }
+            .fb-comment-avatar {
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: #e4e6eb;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 16px;
+                flex-shrink: 0;
+            }
 
-    // Incubatee file link
-    const incubateeLinkEl = document.getElementById('incubateeFileLink');
-    if (uploadFileUrl && uploadFileUrl.length > 0) {
-        incubateeLinkEl.innerHTML = `<a href="${uploadFileUrl}" target="_blank" rel="noopener">📎 View Submitted File</a>`;
-    } else {
-        incubateeLinkEl.textContent = '📎 No File Submitted';
-    }
+            .fb-comment-content {
+                background: #f0f2f5;
+                border-radius: 18px;
+                padding: 8px 12px;
+                max-width: 100%;
+                word-wrap: break-word;
+            }
 
-    // Set form actions to include deliverable id
-    const adminForm = document.getElementById('adminUploadForm');
-    if (adminForm) {
-        adminForm.action = `/deliverables/${id}/attach_admin/`;
-    }
-    const incForm = document.getElementById('incubateeUploadForm');
-    if (incForm) {
-        incForm.action = `/deliverables/${id}/attach_incubatee/`;
-    }
-}
+            .fb-comment-author {
+                font-weight: 600;
+                font-size: 13px;
+                color: #050505;
+                margin-bottom: 2px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+            }
 
-function closeDeliverableModal() {
-    document.getElementById('deliverableModal').style.display = 'none';
-}
+            .fb-comment-date {
+                font-size: 11px;
+                color: #65676b;
+                font-weight: normal;
+            }
 
-function askForRevision() {
-    alert('Revision request sent to team member.');
-    closeDeliverableModal();
-}
+            .fb-comment-text {
+                font-size: 15px;
+                color: #050505;
+                line-height: 1.3333;
+                white-space: pre-wrap;
+                /* Keeps linebreaks from textarea */
+            }
 
-function markAsDone() {
-    alert('Deliverable marked as done.');
-    closeDeliverableModal();
-}
+            .fb-comment-box {
+                display: flex;
+                gap: 8px;
+                align-items: flex-start;
+            }
 
-// Close modal when clicking outside
-document.addEventListener('click', function(event) {
-    const modal = document.getElementById('deliverableModal');
-    if (event.target === modal) {
-        closeDeliverableModal();
-    }
-});
-</script>
+            .fb-avatar {
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: #e4e6eb;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 16px;
+                flex-shrink: 0;
+            }
 
-{% endblock %}
+            .fb-input-wrapper {
+                flex-grow: 1;
+                background: #f0f2f5;
+                border-radius: 18px;
+                padding: 8px 12px;
+                display: flex;
+                align-items: center;
+            }
+
+            .fb-textarea {
+                width: 100%;
+                background: transparent;
+                border: none;
+                resize: none;
+                outline: none;
+                font-family: inherit;
+                font-size: 15px;
+                color: #050505;
+                margin: 0;
+                padding: 0;
+                line-height: 20px;
+                overflow-y: hidden;
+            }
+
+            .fb-textarea::placeholder {
+                color: #65676b;
+            }
+
+            .fb-send-btn {
+                background: transparent;
+                border: none;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 4px;
+                border-radius: 50%;
+                color: #B0B3B8;
+                /* Default deactivated color */
+                transition: color 0.2s, background-color 0.2s;
+                margin-left: 4px;
+            }
+
+            /* The SVGs inside the send button */
+            .fb-send-btn svg {
+                width: 20px;
+                height: 20px;
+                transform: rotate(-15deg);
+                margin-right: -2px;
+                /* Visual centering adjustment for the paper airplane */
+            }
+
+            /* Make it look active/blue when hovering or when there is text */
+            .fb-input-wrapper:has(.fb-textarea:not(:placeholder-shown)) .fb-send-btn {
+                color: #1877F2;
+            }
+
+            .fb-send-btn:hover {
+                background: #e4e6eb;
+                color: #1877F2;
+            }
+
+            @media (max-width: 768px) {
+                .modal-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+
+        <script>
+            function uploadFilesAsync(event, form, role, inputElement = null) {
+                if (event) event.preventDefault();
+
+                const formData = new FormData(form);
+                let label, origText, submitBtn;
+
+                if (role === 'incubatee' && inputElement) {
+                    if (!inputElement.files || inputElement.files.length === 0) return;
+                    label = inputElement.nextElementSibling;
+                    origText = label.textContent;
+                    label.textContent = 'Uploading...';
+                    label.style.pointerEvents = 'none';
+                    label.style.opacity = '0.7';
+                } else if (role === 'admin') {
+                    submitBtn = form.querySelector('button[type="submit"]');
+                    if (submitBtn) {
+                        origText = submitBtn.textContent;
+                        submitBtn.textContent = 'Uploading...';
+                        submitBtn.disabled = true;
+                    }
+                }
+
+                fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Update the timeline item dataset so it persists if modal collapses
+                            const modal = document.getElementById('deliverableModal');
+                            const d_id = modal.dataset.deliverableId;
+                            const timelineItem = document.querySelector(`.timeline-item[data-id="${d_id}"]`);
+
+                            if (role === 'incubatee') {
+                                if (timelineItem) timelineItem.dataset.incubateeFiles = JSON.stringify(data.files);
+
+                                // Immediately update the DOM link list
+                                const linkEl = document.getElementById('incubateeFileLink');
+                                if (data.files.length > 0) {
+                                    let htmlBuilder = '<ul style="list-style-type: none; padding-left: 0; margin-bottom: 0;">';
+                                    data.files.forEach(f => {
+                                        htmlBuilder += `<li style="margin-bottom: 5px;"><a href="${f.url}" target="_blank" rel="noopener">📎 ${f.name}</a></li>`;
+                                    });
+                                    htmlBuilder += '</ul>';
+                                    linkEl.innerHTML = htmlBuilder;
+
+                                    if (label) Object.assign(label, { textContent: 'Upload More Files' });
+                                }
+                            } else if (role === 'admin') {
+                                if (timelineItem) timelineItem.dataset.adminFiles = JSON.stringify(data.files);
+
+                                const linkEl = document.getElementById('adminFileLink');
+                                if (data.files.length > 0) {
+                                    let htmlBuilder = '<ul style="list-style-type: none; padding-left: 0; margin-bottom: 0;">';
+                                    data.files.forEach(f => {
+                                        htmlBuilder += `<li style="margin-bottom: 5px;"><a href="${f.url}" target="_blank" rel="noopener">📄 ${f.name}</a></li>`;
+                                    });
+                                    htmlBuilder += '</ul>';
+                                    linkEl.innerHTML = htmlBuilder;
+                                }
+                                if (submitBtn) {
+                                    submitBtn.textContent = 'Uploaded!';
+                                    setTimeout(() => { submitBtn.textContent = origText; submitBtn.disabled = false; }, 2000);
+                                }
+                                // clear the file input for admin
+                                const adminInput = form.querySelector('input[type="file"]');
+                                if (adminInput) adminInput.value = '';
+                            }
+                        } else {
+                            throw new Error('Upload failed');
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Upload error:', err);
+                        if (label) label.textContent = 'Error!';
+                        if (submitBtn) submitBtn.textContent = 'Error!';
+                    })
+                    .finally(() => {
+                        if (label) {
+                            label.style.pointerEvents = 'auto';
+                            label.style.opacity = '1';
+                            if (label.textContent === 'Error!') setTimeout(() => { label.textContent = 'Upload More Files'; }, 2000);
+                            if (inputElement) inputElement.value = ''; // clear input
+                        }
+                    });
+            }
+
+            function deleteFileAsync(fileId, role) {
+                if (!confirm("Are you sure you want to delete this file?")) return;
+                fetch(`/deliverables/files/${fileId}/delete/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            const elList = document.querySelector(`li[data-file-id="${fileId}"]`);
+                            if (elList) elList.remove();
+                        } else {
+                            alert("Failed to delete file. You may not have permission.");
+                        }
+                    })
+                    .catch(err => console.error("Error deleting file:", err));
+            }
+
+            function toggleReadinessSelect(checkbox, selectId) {
+                const isIncubatee = "{{ user.role }}" === "incubatee";
+                const selectEl = document.getElementById(selectId);
+                const adminSelectEl = document.getElementById(selectId.replace('Select', 'AdminSelect'));
+
+                if (isIncubatee) {
+                    if (checkbox.checked) {
+                        selectEl.style.display = 'block';
+                    } else {
+                        selectEl.style.display = 'none';
+                        selectEl.value = 'Incubatee Level';
+                    }
+                } else {
+                    if (checkbox.checked) {
+                        selectEl.style.display = 'block';
+                        if (adminSelectEl) adminSelectEl.style.display = 'block';
+                    } else {
+                        selectEl.style.display = 'none';
+                        selectEl.value = 'Incubatee Level';
+                        if (adminSelectEl) {
+                            adminSelectEl.style.display = 'none';
+                            adminSelectEl.value = 'Admin Verdict';
+                        }
+                    }
+                }
+            }
+
+            function openDeliverableModalFromData(el) {
+                const ds = el.dataset;
+                openDeliverableModal(
+                    ds.id,
+                    ds.name,
+                    ds.status,
+                    ds.reqs,
+                    ds.due,
+                    ds.adminFiles,
+                    ds.incubateeFiles,
+                    ds.rls,
+                    ds.comments,
+                    el
+                );
+            }
+
+            function openDeliverableModal(id, name, status, requirements, dueDate, adminFilesStr, uploadFilesStr, rls_str, comments_str, el) {
+                // Parse the JSON string for readiness levels
+                let rls = {};
+                if (rls_str) {
+                    try {
+                        rls = JSON.parse(rls_str);
+                    } catch (e) {
+                        console.error('Failed to parse rls JSON', e);
+                    }
+                }
+
+                // Parse the JSON string for comments
+                let comments = [];
+                if (comments_str) {
+                    try {
+                        comments = JSON.parse(comments_str);
+                    } catch (e) {
+                        console.error('Failed to parse comments JSON', e);
+                    }
+                }
+
+                // Parse JSON array for files
+                let adminFiles = [];
+                if (adminFilesStr) {
+                    try { adminFiles = JSON.parse(adminFilesStr); } catch (e) { }
+                }
+
+                let uploadFiles = [];
+                if (uploadFilesStr) {
+                    try { uploadFiles = JSON.parse(uploadFilesStr); } catch (e) { }
+                }
+                // Prepare Form Action
+                const formDetails = document.getElementById('deliverableDetailsForm');
+                formDetails.action = `/deliverables/${id}/update_details/`;
+
+                // Show modal and populate fields
+                document.getElementById('deliverableModal').style.display = 'flex';
+                document.getElementById('modalTitle').textContent = 'Edit - ' + name;
+                document.getElementById('requirements').value = requirements || '';
+                if (dueDate && dueDate !== 'None') {
+                    document.getElementById('dueDate').value = dueDate;
+                } else {
+                    document.getElementById('dueDate').value = '';
+                }
+
+                const modal = document.getElementById('deliverableModal');
+                modal.dataset.deliverableId = id;
+
+                // Handle Readiness Levels Population
+                const rlTypes = ['TRL', 'CRL', 'BRL', 'FRL'];
+                const isIncubatee = "{{ user.role }}" === "incubatee";
+
+                rlTypes.forEach(type => {
+                    const checkbox = document.getElementById(type.toLowerCase() + 'Checkbox');
+                    const select = document.getElementById(type.toLowerCase() + 'Select');
+
+                    // Reset state
+                    checkbox.checked = false;
+                    select.value = 'Select Level';
+                    select.style.display = 'none';
+
+                    if (rls && rls[type] !== undefined) {
+                        // Admin mapped this requirement
+                        checkbox.checked = true;
+
+                        let incLvl = (typeof rls[type] === 'object' && rls[type] !== null) ? rls[type].incubatee : rls[type];
+                        let admLvl = (typeof rls[type] === 'object' && rls[type] !== null) ? rls[type].admin : null;
+
+                        if (isIncubatee) {
+                            // Incubatees ONLY see the dropdown if checked by Admin. Hide the checkbox itself.
+                            checkbox.parentElement.style.display = 'flex';
+                            checkbox.style.display = 'none';
+                            select.style.display = 'block';
+                            // They can edit the value
+                            select.value = incLvl || 'Incubatee Level';
+                            select.removeAttribute('disabled');
+
+                            // They can also see the admin verdict if one exists
+                            let adminSelect = document.getElementById(type.toLowerCase() + 'AdminSelect');
+                            if (adminSelect) {
+                                adminSelect.style.display = 'block';
+                                adminSelect.value = admLvl || 'Admin Verdict';
+                            }
+                        } else {
+                            // Admins see checkbox and dropdown (if checked)
+                            checkbox.parentElement.style.display = 'flex';
+                            checkbox.style.display = 'inline-block';
+                            select.style.display = 'block';
+                            // Admins can't change the incubatee level, but can set their own verdict
+                            select.value = incLvl || 'Incubatee Level';
+                            select.setAttribute('disabled', 'disabled');
+
+                            const adminSelect = document.getElementById(type.toLowerCase() + 'AdminSelect');
+                            if (adminSelect) {
+                                adminSelect.style.display = 'block';
+                                adminSelect.value = admLvl || 'Admin Verdict';
+                            }
+                        }
+                    } else {
+                        if (isIncubatee) {
+                            // If not required, totally hide it for incubatees
+                            checkbox.parentElement.style.display = 'none';
+                            select.style.display = 'none';
+                        } else {
+                            // Unchecked for admin
+                            checkbox.parentElement.style.display = 'flex';
+                            checkbox.style.display = 'inline-block';
+                            select.style.display = 'none';
+
+                            const adminSelect = document.getElementById(type.toLowerCase() + 'AdminSelect');
+                            if (adminSelect) adminSelect.style.display = 'none';
+                        }
+                    }
+                });
+
+                // Populate Comments History
+                const commentsListEl = document.getElementById('commentsList');
+                commentsListEl.innerHTML = ''; // Clear previous
+
+                if (comments && comments.length > 0) {
+                    // Reverse the array so oldest comments appear at the top, like Facebook
+                    const reversedComments = [...comments].reverse();
+
+                    reversedComments.forEach(c => {
+                        const initChar = c.user.charAt(0).toUpperCase();
+                        const commentHtml = `
+                            <div class="fb-comment-item">
+                                <div class="fb-comment-avatar">${initChar}</div>
+                                <div class="fb-comment-content">
+                                    <div class="fb-comment-author">
+                                        <span>${c.user}</span>
+                                        <span class="fb-comment-date">${c.date}</span>
+                                    </div>
+                                    <div class="fb-comment-text">${c.content}</div>
+                                </div>
+                            </div>
+                        `;
+                        commentsListEl.insertAdjacentHTML('beforeend', commentHtml);
+                    });
+
+                    // Scroll to bottom so latest comment is visible
+                    setTimeout(() => {
+                        commentsListEl.scrollTop = commentsListEl.scrollHeight;
+                    }, 50);
+                } else {
+                    commentsListEl.innerHTML = `
+                        <div style="text-align: center; color: #65676b; font-size: 14px; padding: 20px 0;">
+                            No comments yet. Be the first to start the conversation!
+                        </div>
+                    `;
+                }
+
+                // Global Template File Render
+                const globalTemplateRaw = el.getAttribute('data-global-template');
+                let globalTemplateData = null;
+                if (globalTemplateRaw && globalTemplateRaw !== "null" && globalTemplateRaw !== "None" && globalTemplateRaw.trim() !== "") {
+                    try {
+                        globalTemplateData = JSON.parse(globalTemplateRaw);
+                    } catch (e) {
+                        console.error("Failed to parse global template data", e, globalTemplateRaw);
+                    }
+                }
+                const globalTemplateContainer = document.getElementById('globalTemplateFileContainer');
+                
+                if (globalTemplateContainer) {
+                    // Injecting inside the blue adminFileBox directly to ensure it renders!
+                    const adminBox = document.getElementById('adminFileBox');
+                    if (globalTemplateData) {
+                        globalTemplateContainer.innerHTML = `
+                            <div style="background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255,255,255,0.4); padding: 10px; border-radius: var(--radius-sm); color: white; margin-bottom: 15px; text-shadow: 0 1px 2px rgba(0,0,0,0.2);">
+                                <div style="display: inline-block; background: white; color: var(--primary-color); padding: 4px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Global Required Format</div>
+                                <a href="${globalTemplateData.url}" target="_blank" rel="noopener" style="word-break: break-all; color: white; font-weight: bold; text-decoration: none; display: flex; align-items: center; gap: 5px; font-size: 0.9rem;">
+                                    <span style="font-size: 1.2rem;">📄</span>
+                                    <span>${globalTemplateData.name}</span>
+                                </a>
+                            </div>
+                        `;
+                        adminBox.insertBefore(globalTemplateContainer, adminBox.firstChild);
+                        globalTemplateContainer.style.display = 'block';
+                    } else {
+                        globalTemplateContainer.innerHTML = '';
+                        globalTemplateContainer.style.display = 'none';
+                    }
+                }
+
+                // Admin file link
+                const adminLinkEl = document.getElementById('adminFileLink');
+                if (adminFiles && adminFiles.length > 0) {
+                    let htmlBuilder = '<ul style="list-style-type: none; padding-left: 0; margin-bottom: 0;">';
+                    adminFiles.forEach(f => {
+                        htmlBuilder += `<li data-file-id="${f.id}" style="margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
+                             <a href="${f.url}" target="_blank" rel="noopener" style="word-break: break-all; margin-right: 10px;">📄 ${f.name}</a>`;
+                        if ("{{ user.role }}" === "admin" || "{{ user.role }}" === "super_admin") {
+                            htmlBuilder += `<button type="button" onclick="deleteFileAsync(${f.id}, 'admin')" style="background: none; border: none; color: #dc3545; cursor: pointer; font-weight: bold; padding: 0 5px; font-size: 16px;" title="Delete File">&times;</button>`;
+                        }
+                        htmlBuilder += `</li>`;
+                    });
+                    htmlBuilder += '</ul>';
+                    adminLinkEl.innerHTML = htmlBuilder;
+                } else {
+                    adminLinkEl.textContent = '📄 No Admin File Attached';
+                }
+
+                // Incubatee file link and Actions visibility
+                const incubateeLinkEl = document.getElementById('incubateeFileLink');
+                const btnSaveOnly = document.getElementById('btnSaveOnly');
+                const btnRevision = document.getElementById('btnRevision');
+                const btnMarkDone = document.getElementById('btnMarkDone');
+                const incubateeUploadWrapper = document.getElementById('incubateeUploadWrapper');
+
+                if (uploadFiles && uploadFiles.length > 0) {
+                    let htmlBuilder = '<ul style="list-style-type: none; padding-left: 0; margin-bottom: 0;">';
+                    uploadFiles.forEach(f => {
+                        htmlBuilder += `<li data-file-id="${f.id}" style="margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
+                             <a href="${f.url}" target="_blank" rel="noopener" style="word-break: break-all; margin-right: 10px;">📎 ${f.name}</a>`;
+                        if ("{{ user.role }}" === "incubatee" || "{{ user.role }}" === "admin" || "{{ user.role }}" === "super_admin") {
+                            htmlBuilder += `<button type="button" onclick="deleteFileAsync(${f.id}, 'incubatee')" style="background: none; border: none; color: #dc3545; cursor: pointer; font-weight: bold; padding: 0 5px; font-size: 16px;" title="Delete File">&times;</button>`;
+                        }
+                        htmlBuilder += `</li>`;
+                    });
+                    htmlBuilder += '</ul>';
+                    incubateeLinkEl.innerHTML = htmlBuilder;
+
+                    if (isIncubatee) {
+                        // Incubatees can only Submit (Save changes). Show upload button to allow uploading more.
+                        btnSaveOnly.style.display = 'inline-block';
+                        btnSaveOnly.textContent = 'Submit';
+                        btnRevision.style.display = 'none';
+                        btnMarkDone.style.display = 'none';
+                        if (incubateeUploadWrapper) {
+                            incubateeUploadWrapper.style.display = 'block';
+                            const label = incubateeUploadWrapper.querySelector('label');
+                            if (label) label.textContent = 'Upload More Files';
+                        }
+                    } else {
+                        // Admins can verify
+                        btnSaveOnly.style.display = 'none';
+                        btnRevision.style.display = 'inline-block';
+                        btnMarkDone.style.display = 'inline-block';
+                    }
+                } else {
+                    incubateeLinkEl.textContent = '📎 No File Submitted';
+                    btnSaveOnly.style.display = 'inline-block';
+                    if (isIncubatee) {
+                        btnSaveOnly.textContent = 'Submit';
+                        if (incubateeUploadWrapper) {
+                            incubateeUploadWrapper.style.display = 'block';
+                            const label = incubateeUploadWrapper.querySelector('label');
+                            if (label) label.textContent = 'Upload File';
+                        }
+                    }
+                    btnRevision.style.display = 'none';
+                    btnMarkDone.style.display = 'none';
+                }
+
+                // Set form actions to include deliverable id
+                const adminForm = document.getElementById('adminUploadForm');
+                if (adminForm) {
+                    adminForm.action = `/deliverables/${id}/attach_admin/`;
+                }
+                const incForm = document.getElementById('incubateeUploadForm');
+                if (incForm) {
+                    incForm.action = `/deliverables/${id}/attach_incubatee/`;
+                }
+            }
+
+            function closeDeliverableModal() {
+                document.getElementById('deliverableModal').style.display = 'none';
+            }
+
+            // Close modal when clicking outside
+            document.addEventListener('click', function (event) {
+                const modal = document.getElementById('deliverableModal');
+                if (event.target === modal) {
+                    closeDeliverableModal();
+                }
+            });
+        </script>
+
+        {% endblock %}

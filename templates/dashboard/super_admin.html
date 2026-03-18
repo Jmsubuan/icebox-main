@@ -3,114 +3,260 @@
 {% block title %}Super Admin Dashboard{% endblock %}
 
 {% block content %}
-<h1 class="heading-lg">Overview</h1>
-
-<div class="dashboard-grid mb-4">
-    <div class="glass-card stat-card">
-        <div class="stat-number">{{ total_startups }}</div>
-        <div style="color: var(--text-secondary);">Active Startups</div>
-    </div>
-    <div class="glass-card stat-card">
-        <div class="stat-number">{{ total_users }}</div>
-        <div style="color: var(--text-secondary);">Total Users</div>
-    </div>
-    <div class="glass-card stat-card">
-        <div class="stat-number">{{ admins.count }}</div>
-        <div style="color: var(--text-secondary);">Admins</div>
-    </div>
+<div class="neu-stat-badge">
+    <span><span class="neu-icon">👥</span> Total Users: {{ total_users }}</span>
+    <span><span class="neu-icon">🏢</span> Active Startups: {{ total_startups }}</span>
+    <span><span class="neu-icon">🛡️</span> Active Admins: {{ total_admins }}</span>
 </div>
+<div style="clear: both; margin-bottom: 2rem;"></div>
 
-<div class="glass-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-        <h3>Administrators</h3>
-        <a href="{% url 'add_admin' %}" class="btn btn-primary" style="font-size: 0.9rem;">+ Add Admin</a>
-    </div>
-
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Username</th>
-                <th>Email</th>
-                <th>Joined</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for admin in admins %}
-            <tr>
-                <td>{{ admin.username }}</td>
-                <td>{{ admin.email }}</td>
-                <td>{{ admin.date_joined|date:"M d, Y" }}</td>
-                <td>
-                    <a href="{% url 'delete_user' admin.id %}" style="color: var(--danger-color);"
-                        onclick="return confirm('Are you sure?')">Remove</a>
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="4" class="text-center" style="color: var(--text-secondary);">No other admins found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<div class="glass-card">
-    <h3>All Startups</h3>
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Startup Name</th>
-                <th>Progress</th>
-                <th>Owner</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for startup in startups %}
-            <tr>
-                <td>
-                    <a href="{% url 'view_startup' startup.id %}" style="text-decoration: none; color: inherit;">
-                        <div style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
-                            <div
-                                style="width: 40px; height: 40px; border-radius: 8px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
-                                {% if startup.logo %}
-                                <img src="{{ startup.logo.url }}" alt="{{ startup.name }}"
-                                    style="width: 100%; height: 100%; object-fit: cover;">
-                                {% else %}
-                                <span style="font-weight: bold; color: var(--text-secondary);">{{
-                                    startup.name|slice:":1"
-                                    }}</span>
-                                {% endif %}
-                            </div>
-                            <span style="font-weight: 600; color: var(--text-primary);">{{ startup.name }}</span>
+<div class="neu-dashboard-grid">
+    <!-- Main Left: Startups & Admins -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Startups Panel -->
+        <div class="neu-card" style="padding: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 style="font-size: 1.6rem; font-weight: 700; color: #2d3748; margin: 0;">Startups</h2>
+                <a href="{% url 'add_startup' %}" class="btn btn-primary" style="padding: 0.5rem 1.25rem; font-size: 0.85rem; border-radius: 50px;">+ Add Startup</a>
+            </div>
+            
+            <div class="neu-startups-list">
+                {% for startup in startups %}
+                <div class="neu-startup-row">
+                    <div class="neu-avatar">
+                        {% if startup.logo %}
+                        <img src="{{ startup.logo.url }}" alt="{{ startup.name }}">
+                        {% else %}
+                        <div style="font-size: 1.25rem; font-weight: bold; color: #1A4D8C;">
+                            {{ startup.name|slice:":2"|upper }}
                         </div>
-                    </a>
-                </td>
-                <td style="width: 30%;">
-                    <div style="display: flex; align-items: center; gap: 1rem;">
-                        <div
-                            style="flex-grow: 1; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;">
-                            <div
-                                style="--prog: {{ startup.progress }}%; width: var(--prog); height: 100%; background: var(--accent-color); border-radius: 4px;">
-                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
+                            <a href="{% url 'view_startup' startup.id %}" style="font-size: 1.15rem; font-weight: 700; color: #2d3748; text-decoration: none;">{{ startup.name }}</a>
+                            <span style="font-size: 0.8rem; color: #4a5568; font-weight: 500;">Stage 1: {{ startup.get_stage_display }}</span>
+                        </div>
+                        
+                        <div class="neu-progress-wrap">
+                            <div class="neu-progress-fill" style="width: {% if startup.progress > 0 %}{{ startup.progress }}{% else %}1{% endif %}%;"></div>
+                            <span class="neu-progress-text">{% if startup.progress > 0 %}{{ startup.progress }}%{% else %}1%{% endif %}</span>
+                        </div>
+                        
+                        <div style="font-size: 0.85rem; color: #718096; margin-top: 0.5rem; text-transform: capitalize;">
+                            {{ startup.description|truncatewords:8|default:"Natural language processing platform" }}
                         </div>
                     </div>
-                </td>
-                <td>
-                    {{ startup.owner.username }}
-                    <a href="{% url 'delete_user' startup.owner.id %}" title="Delete User"
-                        onclick="return confirm('Delete this user?')"
-                        style="color: var(--danger-color); margin-left: 0.5rem; text-decoration: none;">&times;</a>
-                </td>
-                <td>
-                    <a href="{% url 'delete_startup' startup.id %}" class="btn btn-sm"
-                        style="color: var(--danger-color); border: 1px solid var(--danger-color); padding: 0.25rem 0.5rem;"
-                        onclick="return confirm('Are you sure you want to delete this startup?')">Delete</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                </div>
+                {% empty %}
+                <div class="neu-startup-row" style="justify-content: center; padding: 3rem 1rem;">
+                    <div style="color: #718096; font-weight: 500;">No startups found.</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Admins Panel -->
+        <div class="neu-card" style="padding: 2rem;">
+             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 style="font-size: 1.6rem; font-weight: 700; color: #2d3748; margin: 0;">Administrators</h2>
+                <a href="{% url 'add_admin' %}" class="btn btn-primary" style="padding: 0.5rem 1.25rem; font-size: 0.85rem; border-radius: 50px;">+ Add Admin</a>
+            </div>
+
+            <div class="neu-startups-list">
+                {% for admin in admins %}
+                <div class="neu-startup-row" style="align-items: center;">
+                    <div class="neu-avatar" style="width: 45px; height: 45px; background: linear-gradient(135deg, var(--accent-color), var(--brand-teal));">
+                         <div style="font-size: 1.1rem; font-weight: bold; color: white;">
+                             {{ admin.first_name|slice:":1"|upper }}{{ admin.last_name|slice:":1"|upper|default:admin.username|slice:":1"|upper }}
+                         </div>
+                    </div>
+                    
+                    <div style="flex: 1; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-size: 1.1rem; font-weight: 700; color: #2d3748;">{{ admin.username }}</div>
+                            <div style="font-size: 0.85rem; color: #718096;">{{ admin.email }}</div>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: #4a5568; font-weight: 500;">Joined: {{ admin.date_joined|date:"M d, Y" }}</span>
+                            <a href="{% url 'delete_user' admin.id %}" style="color: #E53E3E; font-size: 0.8rem; font-weight: 600; text-decoration: none;" onclick="return confirm('Remove admin {{ admin.username }}?')">Remove</a>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="neu-startup-row" style="justify-content: center; padding: 3rem 1rem;">
+                    <div style="color: #718096; font-weight: 500;">No admins found.</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+    </div>
+
+    <!-- Right Sidebar Widgets -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Calendar Widget -->
+        <div class="neu-card" style="padding: 1.25rem 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <span id="prev-month" style="cursor: pointer; font-weight: bold; font-size: 0.85rem; color: #4a5568; padding: 0.5rem;">&lt;</span>
+                <span id="calendar-month-year" style="font-weight: 700; font-size: 0.85rem; letter-spacing: 0.05em; color: #2d3748; text-transform: uppercase;"></span>
+                <span id="next-month" style="cursor: pointer; font-weight: bold; font-size: 0.85rem; color: #4a5568; padding: 0.5rem;">&gt;</span>
+            </div>
+            <div id="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 0.75rem; color: #718096; gap: 0.5rem; row-gap: 0.6rem;">
+                <!-- Days will be rendered by JS -->
+            </div>
+        </div>
+
+        <!-- Upcoming Events Widget -->
+        <div class="neu-card" style="padding: 1.25rem 1.5rem;">
+            <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem; color: #2d3748;">
+                <span style="font-size: 1.1rem;">📅</span> Upcoming Events
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 0.85rem; color: #4a5568; line-height: 1.4;">
+                    <div>Jan 15: Pitch Deck Review -<br>2:00 PM (Advisor Elara)</div>
+                    <div style="width: 8px; height: 8px; border-radius: 50%; background: #14B8A6; margin-top: 4px; flex-shrink: 0; box-shadow: 0 0 4px rgba(20, 184, 166, 0.5);"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 0.85rem; color: #4a5568; line-height: 1.4;">
+                    <div>Jan 18: Founder Q&A -<br>11:00 AM (Main Stage)</div>
+                    <div style="width: 8px; height: 8px; border-radius: 50%; background: #14B8A6; margin-top: 4px; flex-shrink: 0; box-shadow: 0 0 4px rgba(20, 184, 166, 0.5);"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Announcements Widget -->
+        <div class="neu-card" style="padding: 1.25rem 1.5rem;">
+             <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem; color: #2d3748;">
+                <span style="font-size: 1.1rem;">🔔</span> Announcements
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 0.85rem; color: #4a5568; line-height: 1.4;">
+                    <div>Jan 13: Platform Update v2.2<br>- Advanced Analytics</div>
+                    <div style="width: 8px; height: 8px; border-radius: 50%; background: #14B8A6; margin-top: 4px; flex-shrink: 0; box-shadow: 0 0 4px rgba(20, 184, 166, 0.5);"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 0.85rem; color: #4a5568; line-height: 1.4;">
+                    <div>Jan 10: New Mentor network<br>now live - Join Q&A</div>
+                    <div style="width: 8px; height: 8px; border-radius: 50%; background: #14B8A6; margin-top: 4px; flex-shrink: 0; box-shadow: 0 0 4px rgba(20, 184, 166, 0.5);"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
 </div>
+<script>
+// Parse due dates from Django context
+const dueDates = JSON.parse('{{ deliverable_dates|escapejs }}');
+const dateSet = new Set(dueDates);
+
+// Calendar Initialization
+const calendarGrid = document.getElementById('calendar-grid');
+const monthYearLabel = document.getElementById('calendar-month-year');
+const prevBtn = document.getElementById('prev-month');
+const nextBtn = document.getElementById('next-month');
+
+let currentDate = new Date(); // Start at current date
+
+function renderCalendar() {
+    calendarGrid.innerHTML = `
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">S</div>
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">M</div>
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">T</div>
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">W</div>
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">T</div>
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">F</div>
+        <div style="font-weight: 600; color: #2d3748; margin-bottom: 0.25rem;">S</div>
+    `;
+
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+
+    // Set Header
+    const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    monthYearLabel.textContent = `${monthNames[month]} ${year}`;
+
+    // Get first day of month and total days
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    // Padding for previous month
+    for (let i = 0; i < firstDay; i++) {
+        const padDiv = document.createElement('div');
+        padDiv.style.color = 'transparent';
+        padDiv.textContent = '-';
+        calendarGrid.appendChild(padDiv);
+    }
+
+    // Days of current month
+    for (let i = 1; i <= daysInMonth; i++) {
+        const dayDiv = document.createElement('div');
+        dayDiv.textContent = i;
+        
+        // Format to YYYY-MM-DD
+        const monthStr = String(month + 1).padStart(2, '0');
+        const dayStr = String(i).padStart(2, '0');
+        const dateString = `${year}-${monthStr}-${dayStr}`;
+
+        if (dateSet.has(dateString)) {
+            // Highlight due date
+            dayDiv.style.background = '#1A4D8C';
+            dayDiv.style.color = 'white';
+            dayDiv.style.borderRadius = '6px';
+            dayDiv.style.width = '22px';
+            dayDiv.style.height = '22px';
+            dayDiv.style.display = 'flex';
+            dayDiv.style.alignItems = 'center';
+            dayDiv.style.justifyContent = 'center';
+            dayDiv.style.margin = '0 auto';
+            dayDiv.style.fontWeight = '600';
+            dayDiv.style.boxShadow = '0 2px 4px rgba(26, 77, 140, 0.4)';
+            dayDiv.style.cursor = 'pointer';
+            dayDiv.title = 'Deliverable Due';
+        } else {
+            const today = new Date();
+            if (i === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {
+                dayDiv.style.fontWeight = '700';
+                dayDiv.style.color = '#1A4D8C';
+                dayDiv.style.textDecoration = 'underline';
+            }
+        }
+
+        calendarGrid.appendChild(dayDiv);
+    }
+}
+
+// Event Listeners
+prevBtn.addEventListener('click', () => {
+    currentDate.setMonth(currentDate.getMonth() - 1);
+    renderCalendar();
+});
+
+nextBtn.addEventListener('click', () => {
+    currentDate.setMonth(currentDate.getMonth() + 1);
+    renderCalendar();
+});
+
+// Initial Render
+renderCalendar();
+
+// Actions dropdown
+function toggleActions(btn) {
+    const dropdown = btn.nextElementSibling;
+    // Close all other dropdowns first
+    document.querySelectorAll('.actions-dropdown.show').forEach(d => {
+        if (d !== dropdown) d.classList.remove('show');
+    });
+    dropdown.classList.toggle('show');
+}
+
+// Close dropdowns on outside click
+document.addEventListener('click', e => {
+    if (!e.target.closest('.actions-wrap')) {
+        document.querySelectorAll('.actions-dropdown.show').forEach(d => d.classList.remove('show'));
+    }
+});
+</script>
 {% endblock %}

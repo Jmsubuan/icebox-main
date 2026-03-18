@@ -11,6 +11,7 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='incubatee')
     middle_name = models.CharField(max_length=100, blank=True, null=True)
     contact_number = models.CharField(max_length=20, blank=True, null=True)
+    profile_picture = models.ImageField(upload_to='profile_pictures/', blank=True, null=True)
     created_by = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True)
 
     def __str__(self):
@@ -83,6 +84,14 @@ class Milestone(models.Model):
             return previous_milestone.status != 'completed'
         return False
 
+    @property
+    def progress_percentage(self):
+        total = self.deliverables.count()
+        if total == 0:
+            return 0
+        completed = self.deliverables.filter(status='approved').count()
+        return int((completed / total) * 100)
+
     def __str__(self):
         return f"{self.startup.name} - Milestone {self.milestone_progress}"
 
@@ -95,9 +104,8 @@ class Deliverable(models.Model):
     )
 
     milestone = models.ForeignKey(Milestone, on_delete=models.CASCADE, related_name='deliverables')
+    template = models.ForeignKey('DeliverableTemplate', on_delete=models.SET_NULL, null=True, blank=True)
     name = models.CharField(max_length=200)
-    upload_file = models.FileField(upload_to='deliverables/', blank=True, null=True)
-    admin_file = models.FileField(upload_to='deliverable_admins/', blank=True, null=True)
     due_date = models.DateField(blank=True, null=True)
     requirements = models.TextField(blank=True, null=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -106,10 +114,24 @@ class Deliverable(models.Model):
     def __str__(self):
         return self.name
 
+class DeliverableFile(models.Model):
+    ROLE_CHOICES = (
+        ('admin', 'Admin'),
+        ('incubatee', 'Incubatee'),
+    )
+    deliverable = models.ForeignKey(Deliverable, on_delete=models.CASCADE, related_name='files')
+    file = models.FileField(upload_to='deliverables/')
+    uploaded_by_role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    uploaded_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.deliverable.name} - {self.file.name}"
+
 class Readiness(models.Model):
     deliverable = models.ForeignKey(Deliverable, on_delete=models.CASCADE, related_name='readiness_levels')
     name = models.CharField(max_length=200)
-    level = models.CharField(max_length=50, blank=True, null=True)
+    incubatee_level = models.CharField(max_length=50, blank=True, null=True)
+    admin_level = models.CharField(max_length=50, blank=True, null=True)
 
     def __str__(self):
         return self.name
@@ -135,3 +157,32 @@ class ProgressReport(models.Model):
 
     def __str__(self):
         return self.title
+
+class Notification(models.Model):
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    message = models.CharField(max_length=255)
+    link = models.CharField(max_length=255)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"Notification for {self.recipient.username}: {self.message}"
+
+class MilestoneTemplate(models.Model):
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    milestone_progress = models.IntegerField(help_text="Order or index of the milestone")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"Template: {self.title} (Index: {self.milestone_progress})"
+
+class DeliverableTemplate(models.Model):
+    milestone_template = models.ForeignKey(MilestoneTemplate, on_delete=models.CASCADE, related_name='deliverable_templates')
+    name = models.CharField(max_length=200)
+    requirements = models.TextField(blank=True, null=True)
+    admin_file = models.FileField(upload_to='admin_templates/', null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.milestone_template.title} - {self.name}"

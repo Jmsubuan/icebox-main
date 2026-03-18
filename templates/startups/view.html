@@ -26,7 +26,13 @@
                 <h1 class="heading-lg mb-xs">{{ startup.name }}</h1>
                 <div class="flex flex-wrap items-center gap-sm mb-md">
                     {% if current_milestone %}
-                    <span class="badge badge-info">{% if current_milestone.title %}{{ current_milestone.title }}{% else %}Milestone {{ current_milestone.milestone_progress }}{% endif %}</span>
+                    <span class="badge badge-info">
+                        {% if current_milestone.title %}
+                        {{ current_milestone.title }}
+                        {% else %}
+                        Milestone {{ current_milestone.milestone_progress }}
+                        {% endif %}
+                    </span>
                     {% endif %}
                     <span class="text-sm text-muted">{{ startup.industry }}</span>
                 </div>
@@ -45,7 +51,9 @@
             <a href="{% url 'add_member' startup.id %}" class="btn btn-primary">+ Add Member</a>
             <form method="post" action="{% url 'delete_startup' startup.id %}" style="display:inline">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this startup? This action cannot be undone.')">Delete Startup</button>
+                <button type="submit" class="btn btn-danger"
+                    onclick="return confirm('Delete this startup? This action cannot be undone.')">Delete
+                    Startup</button>
             </form>
             {% endif %}
             <a href="{% url 'submit_progress' startup.id %}" class="btn btn-primary">Submit Report</a>
@@ -73,8 +81,12 @@
                     <form method="post" action="{% url 'delete_member' startup.id member.id %}">
                         {% csrf_token %}
                         <div class="flex gap-sm">
-                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Remove {{ member.get_full_name|default:member.username }} from this startup?')">Remove</button>
-                            <button type="submit" name="delete_account" value="1" class="btn btn-sm btn-ghost text-danger" onclick="return confirm('Remove and permanently delete the account for {{ member.get_full_name|default:member.username }}? This cannot be undone.')">Remove & Delete Account</button>
+                            <button type="submit" class="btn btn-sm btn-danger"
+                                onclick="return confirm('Remove {{ member.get_full_name|default:member.username }} from this startup?')">Remove</button>
+                            <button type="submit" name="delete_account" value="1"
+                                class="btn btn-sm btn-ghost text-danger"
+                                onclick="return confirm('Remove and permanently delete the account for {{ member.get_full_name|default:member.username }}? This cannot be undone.')">Remove
+                                & Delete Account</button>
                         </div>
                     </form>
                     {% endif %}
@@ -107,15 +119,23 @@
                     {% if milestone.is_locked and user.role != 'admin' and user.role != 'super_admin' %}
                     <div class="glass-card p-md w-full text-center opacity-50 cursor-not-allowed relative">
                         <div class="absolute inset-0 flex items-center justify-center">
-                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" class="text-accent">
                                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                             </svg>
                         </div>
                         <div class="mb-xs flex items-center justify-center">
-                            <div class="w-10 h-10 rounded-full flex items-center justify-center border-4 shadow-lg
+                            <div
+                                class="w-10 h-10 rounded-full flex items-center justify-center border-4 shadow-lg
                                 {% if milestone.status == 'completed' %}bg-success text-white{% elif milestone.id == current_milestone_id %}bg-warning text-black{% else %}bg-secondary text-white{% endif %}">
-                                {% if milestone.status == 'completed' %}✓{% elif milestone.id == current_milestone_id %}⏳{% else %}🔒{% endif %}
+                                {% if milestone.status == 'completed' %}
+                                ✓
+                                {% elif milestone.id == current_milestone_id %}
+                                ⏳
+                                {% else %}
+                                🔒
+                                {% endif %}
                             </div>
                         </div>
                         <div class="font-bold text-primary mb-xs">
@@ -126,14 +146,34 @@
                             <li>{{ milestone.deliverables.first.name }}</li>
                             {% endif %}
                         </ul>
+                        <div class="mt-xs text-left" style="width: 100%;">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-muted">Progress</span>
+                                <span class="font-bold text-accent">{{ milestone.progress_percentage }}%</span>
+                            </div>
+                            <div
+                                style="width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                <div
+                                    style="height: 100%; width: {{ milestone.progress_percentage }}%; background: var(--accent-color); border-radius: 3px; transition: width 0.5s ease;">
+                                </div>
+                            </div>
+                        </div>
                         <div class="text-xs text-accent font-semibold mt-md">Complete previous milestone to unlock</div>
                     </div>
                     {% else %}
-                    <a href="{% url 'view_milestone' startup.id milestone.id %}" class="glass-card p-md w-full text-center hover:border-accent transition-colors cursor-pointer">
+                    <a href="{% url 'view_milestone' startup.id milestone.id %}"
+                        class="glass-card p-md w-full text-center hover:border-accent transition-colors cursor-pointer">
                         <div class="mb-xs flex items-center justify-center">
-                            <div class="w-10 h-10 rounded-full flex items-center justify-center border-4 shadow-lg
+                            <div
+                                class="w-10 h-10 rounded-full flex items-center justify-center border-4 shadow-lg
                                 {% if milestone.status == 'completed' %}bg-success text-white{% elif milestone.id == current_milestone_id %}bg-warning text-black{% else %}bg-secondary text-white{% endif %}">
-                                {% if milestone.status == 'completed' %}✓{% elif milestone.id == current_milestone_id %}⏳{% else %}🔒{% endif %}
+                                {% if milestone.status == 'completed' %}
+                                ✓
+                                {% elif milestone.id == current_milestone_id %}
+                                ⏳
+                                {% else %}
+                                🔒
+                                {% endif %}
                             </div>
                         </div>
                         <div class="font-bold text-primary mb-xs">
@@ -144,6 +184,18 @@
                             <li>{{ milestone.deliverables.first.name }}</li>
                             {% endif %}
                         </ul>
+                        <div class="mt-xs text-left" style="width: 100%;">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-muted">Progress</span>
+                                <span class="font-bold text-accent">{{ milestone.progress_percentage }}%</span>
+                            </div>
+                            <div
+                                style="width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                <div
+                                    style="height: 100%; width: {{ milestone.progress_percentage }}%; background: var(--accent-color); border-radius: 3px; transition: width 0.5s ease;">
+                                </div>
+                            </div>
+                        </div>
                     </a>
                     {% endif %}
                 </div>

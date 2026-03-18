@@ -1,14 +1,21 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import login, logout, authenticate
+from django.contrib.auth import login, authenticate, logout
+from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from .models import User, Startup, StartupMember, ProgressReport, Milestone, Deliverable
+from .models import User, Startup, StartupMember, ProgressReport, Milestone, Deliverable, DeliverableFile, Readiness, Comment, Notification, MilestoneTemplate, DeliverableTemplate
+from django.contrib.auth.forms import PasswordChangeForm
+from django.utils import translation
+from django.conf import settings
 from .forms import LoginForm, StartupForm, AdminCreationForm, ProgressReportForm, StartupMemberForm
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef, Prefetch
 from django.shortcuts import HttpResponse
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
+
+from django.urls import reverse
+import json
 
 def csrf_failure(request, reason=""):
     """Handle CSRF failures gracefully"""
@@ -25,6 +32,16 @@ def login_view(request):
         if form.is_valid():
             username = form.cleaned_data['username']
             password = form.cleaned_data['password']
+            
+            # Check for passwordless login first
+            user_obj = User.objects.filter(username=username).first()
+            if not user_obj:
+               user_obj = User.objects.filter(email=username).first()
+            
+            if user_obj and not user_obj.has_usable_password() and not password:
+                login(request, user_obj)
+                return redirect('dashboard')
+
             user = authenticate(request, username=username, password=password)
             if user is None:
                 # Try finding user by email
@@ -62,20 +79,42 @@ def dashboard(request):
 def super_admin_dashboard(request):
     admins = User.objects.filter(role='admin')
     incubatees = User.objects.filter(role='incubatee')
-    startups = Startup.objects.all()
+    startups = Startup.objects.select_related('owner').annotate(
+        members_count=Count('startupmember')
+    )
+    
+    # Get upcoming deliverable dates
+    upcoming_deliverables = Deliverable.objects.filter(due_date__isnull=False).values_list('due_date', flat=True)
+    deliverable_dates = [d.strftime('%Y-%m-%d') for d in upcoming_deliverables if d]
+    
     context = {
         'admins': admins, 
         'incubatees': incubatees, 
         'startups': startups,
         'total_startups': startups.count(),
-        'total_users': User.objects.count()
+        'total_admins': admins.count(),
+        'total_users': User.objects.count(),
+        'deliverable_dates': json.dumps(deliverable_dates)
     }
     return render(request, 'dashboard/super_admin.html', context)
 
 def admin_dashboard(request):
-    startups = Startup.objects.all()
-    recent_reports = ProgressReport.objects.order_by('-submitted_at')[:10]
-    context = {'startups': startups, 'recent_reports': recent_reports}
+    startups = Startup.objects.select_related('owner').annotate(
+        members_count=Count('startupmember')
+    )
+    recent_reports = ProgressReport.objects.select_related('startup', 'submitted_by').order_by('-submitted_at')[:10]
+    
+    # Get upcoming deliverable dates
+    upcoming_deliverables = Deliverable.objects.filter(due_date__isnull=False).values_list('due_date', flat=True)
+    deliverable_dates = [d.strftime('%Y-%m-%d') for d in upcoming_deliverables if d]
+    
+    context = {
+        'startups': startups, 
+        'recent_reports': recent_reports,
+        'total_startups': startups.count(),
+        'total_users': User.objects.count(),
+        'deliverable_dates': json.dumps(deliverable_dates)
+    }
     return render(request, 'dashboard/admin.html', context)
 
 def incubatee_dashboard(request):
@@ -125,6 +164,31 @@ def delete_user(request, user_id):
     return redirect('dashboard')
 
 @login_required
+def startups_list(request):
+    # Allow admins and super admins
+    if request.user.role not in ['admin', 'super_admin']:
+        return redirect('dashboard')
+
+    startups = Startup.objects.all().prefetch_related(
+        'milestones',
+        'milestones__deliverables'
+    )
+
+    for startup in startups:
+        startup.current_milestone = None
+        for milestone in startup.milestones.all():
+            if milestone.status != 'completed' and not milestone.is_locked():
+                startup.current_milestone = milestone
+                break
+
+    context = {
+        'startups': startups,
+        'total_startups': Startup.objects.count(),
+        'total_users': User.objects.count(),
+    }
+    return render(request, 'startups/list.html', context)
+
+@login_required
 def delete_startup(request, startup_id):
     # Allow Super Admin and Admin
     if request.user.role not in ['super_admin', 'admin']:
@@ -148,26 +212,34 @@ def add_startup(request):
             startup.owner = request.user
             startup.save()
             
-            # Auto-create default milestones
-            deliverable_counts = {1: 5, 2: 3, 3: 4, 4: 3}
+            # Create milestones and deliverables from Global Templates
+            starting_milestone = int(form.cleaned_data.get('starting_milestone', 1))
+            milestone_templates = MilestoneTemplate.objects.all().order_by('milestone_progress')
             
-            for i in range(1, 5):
+            for mt in milestone_templates:
+                i = mt.milestone_progress
+                milestone_status = 'completed' if i < starting_milestone else 'pending'
+                completed_time = timezone.now() if i < starting_milestone else None
+                
                 milestone = Milestone.objects.create(
                     startup=startup,
                     milestone_progress=i,
-                    title=f"Milestone {i}",
-                    description=f"Default milestone {i} for {startup.name}",
-                    status='pending'
+                    title=mt.title,
+                    description=mt.description or f"Milestone for {startup.name}",
+                    status=milestone_status,
+                    completed_at=completed_time
                 )
                 
-                # Add default deliverables based on milestone number
-                deliverable_count = deliverable_counts.get(i, 0)
-                for j in range(1, deliverable_count + 1):
+                deliverable_status = 'approved' if i < starting_milestone else 'pending'
+                
+                # Instantiate deliverables from the templates and map the template FK
+                for dt in mt.deliverable_templates.all():
                     Deliverable.objects.create(
                         milestone=milestone,
-                        name=f"Deliverable {j}",
-                        requirements=f"Complete deliverable {j} for milestone {i}",
-                        status='pending'
+                        template=dt,
+                        name=dt.name,
+                        requirements=dt.requirements or "See template requirements",
+                        status=deliverable_status
                     )
 
             messages.success(request, 'Startup created! Now add members.')
@@ -239,9 +311,20 @@ def attach_admin_file(request, deliverable_id):
 
     deliverable = get_object_or_404(Deliverable, id=deliverable_id)
 
-    if request.method == 'POST' and request.FILES.get('file'):
-        deliverable.admin_file = request.FILES.get('file')
-        deliverable.save()
+    if request.method == 'POST' and request.FILES.getlist('file'):
+        for f in request.FILES.getlist('file'):
+            DeliverableFile.objects.create(deliverable=deliverable, file=f, uploaded_by_role='admin')
+            
+        link = reverse('view_milestone', args=[deliverable.milestone.startup.id, deliverable.milestone.id])
+        msg = f"Admin uploaded a file for '{deliverable.name}'"
+        members = list(deliverable.milestone.startup.members.all())
+        recipients = set([m.user for m in members] + [deliverable.milestone.startup.owner])
+        for recipient in recipients:
+            Notification.objects.create(recipient=recipient, message=msg, link=link)
+            
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            files_data = [{'id': f.id, 'url': f.file.url, 'name': f.file.name.split('/')[-1]} for f in deliverable.files.filter(uploaded_by_role='admin')]
+            return JsonResponse({'success': True, 'files': files_data})
 
     # Redirect back to milestone view
     milestone = deliverable.milestone
@@ -259,9 +342,19 @@ def attach_incubatee_file(request, deliverable_id):
     if not (is_member or request.user.role in ['admin', 'super_admin']):
         return redirect('dashboard')
 
-    if request.method == 'POST' and request.FILES.get('file'):
-        deliverable.upload_file = request.FILES.get('file')
-        deliverable.save()
+    if request.method == 'POST' and request.FILES.getlist('file'):
+        for f in request.FILES.getlist('file'):
+            DeliverableFile.objects.create(deliverable=deliverable, file=f, uploaded_by_role='incubatee')
+            
+        link = reverse('view_milestone', args=[startup.id, deliverable.milestone.id])
+        msg = f"{startup.name} uploaded a file for '{deliverable.name}'"
+        admins = User.objects.filter(role__in=['admin', 'super_admin'])
+        for admin in admins:
+            Notification.objects.create(recipient=admin, message=msg, link=link)
+            
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            files_data = [{'id': f.id, 'url': f.file.url, 'name': f.file.name.split('/')[-1]} for f in deliverable.files.filter(uploaded_by_role='incubatee')]
+            return JsonResponse({'success': True, 'files': files_data})
 
     milestone = deliverable.milestone
     return HttpResponseRedirect(reverse('view_milestone', args=[milestone.startup.id, milestone.id]))
@@ -292,19 +385,18 @@ def add_member(request, startup_id):
                 username = f"{base_username}{counter}"
                 counter += 1
             
-            # Create User (Default password)
-            password = "123"
             try:
-                user = User.objects.create_user(
+                user = User.objects.create(
                     username=username, 
                     email=email, 
-                    password=password,
                     first_name=first_name,
                     last_name=last_name,
                     middle_name=middle_name,
                     contact_number=contact,
                     role='incubatee' 
                 )
+                user.set_unusable_password()
+                user.save()
                 
                 # Link to Startup
                 StartupMember.objects.create(
@@ -420,10 +512,34 @@ def view_milestone(request, startup_id, milestone_id):
         messages.error(request, f'This milestone is locked. Complete the previous milestone first.')
         return redirect('view_startup', startup_id=startup_id)
     
+    # Serialize deliverables data for the modal
+    deliverables_data = []
+    for d in deliverables:
+        rls_dict = {rl.name: {'incubatee': rl.incubatee_level, 'admin': rl.admin_level} for rl in d.readiness_levels.all()}
+        comments = [{'user': c.user.username, 'content': c.content, 'date': c.created_at.strftime("%b %d, %Y %H:%M")} for c in d.comments.order_by('-created_at')]
+        admin_files = [{'id': f.id, 'url': f.file.url, 'name': f.file.name.split('/')[-1]} for f in d.files.filter(uploaded_by_role='admin')]
+        incubatee_files = [{'id': f.id, 'url': f.file.url, 'name': f.file.name.split('/')[-1]} for f in d.files.filter(uploaded_by_role='incubatee')]
+        
+        global_template_data = None
+        if d.template and d.template.admin_file:
+            global_template_data = {
+                'url': d.template.admin_file.url,
+                'name': d.template.admin_file.name.split('/')[-1]
+            }
+            
+        deliverables_data.append({
+            'obj': d,
+            'rls_json': json.dumps(rls_dict),
+            'comments_json': json.dumps(comments),
+            'admin_files_json': json.dumps(admin_files),
+            'incubatee_files_json': json.dumps(incubatee_files),
+            'global_template_file_json': json.dumps(global_template_data) if global_template_data else "null"
+        })
+
     context = {
         'startup': startup,
         'milestone': milestone,
-        'deliverables': deliverables,
+        'deliverables_data': deliverables_data,
         'is_locked': is_locked,
     }
     return render(request, 'startups/view_milestone.html', context)
@@ -446,3 +562,277 @@ def update_milestone_status(request, startup_id, milestone_id):
             messages.success(request, f'Milestone status updated to {milestone.get_status_display()}')
     
     return redirect('view_milestone', startup_id=startup_id, milestone_id=milestone_id)
+
+@login_required
+def update_deliverable_details(request, deliverable_id):
+    deliverable = get_object_or_404(Deliverable, id=deliverable_id)
+    startup_id = deliverable.milestone.startup.id
+    milestone_id = deliverable.milestone.id
+    is_admin = request.user.role in ['admin', 'super_admin']
+
+    if request.method == 'POST':
+        action = request.POST.get('action') # 'save', 'revision', 'done'
+        
+        # Admin can update requirements and due date
+        for rl in deliverable.readiness_levels.all():
+            incubatee_val = request.POST.get(f'rl_incubatee_{rl.id}')
+            admin_val = request.POST.get(f'rl_admin_{rl.id}')
+
+            if incubatee_val is not None:
+                rl.incubatee_level = incubatee_val
+            if admin_val is not None and is_admin:
+                rl.admin_level = admin_val
+            rl.save()
+            
+        if is_admin:
+            link = reverse('view_milestone', args=[startup_id, milestone_id])
+            msg = f"Admin reviewed '{deliverable.name}'"
+            members = list(deliverable.milestone.startup.members.all())
+            recipients = set([m.user for m in members] + [deliverable.milestone.startup.owner])
+            for recipient in recipients:
+                Notification.objects.create(recipient=recipient, message=msg, link=link)
+            # Handle Readiness Level Checkboxes (Admin sets requirement)
+            rl_types = ['TRL', 'CRL', 'BRL', 'FRL']
+            for rl_type in rl_types:
+                is_checked = request.POST.get(f'{rl_type.lower()}_checked') == 'on'
+                
+                # If checked, ensure it exists. If not, delete it.
+                if is_checked:
+                    rl_obj, _ = Readiness.objects.get_or_create(deliverable=deliverable, name=rl_type)
+                    # Admin can also provide a select level verdict for this
+                    admin_level_val = request.POST.get(f'{rl_type.lower()}_admin_level')
+                    if admin_level_val and admin_level_val != 'Select Level':
+                        rl_obj.admin_level = admin_level_val
+                        rl_obj.save()
+                else:
+                    Readiness.objects.filter(deliverable=deliverable, name=rl_type).delete()
+                    
+            # Handle Admin Actions
+            if action == 'revision':
+                deliverable.status = 'rejected'
+                messages.warning(request, f'Revision requested for {deliverable.name}.')
+            elif action == 'done':
+                deliverable.status = 'approved'
+                messages.success(request, f'Deliverable {deliverable.name} approved.')
+                
+        # Incubatee can update Readiness Level selections
+        elif request.user.role == 'incubatee':
+            # Incubatees only update levels for existing Readiness objects created by admin
+            existing_rls = Readiness.objects.filter(deliverable=deliverable)
+            for rl in existing_rls:
+                level_val = request.POST.get(f'{rl.name.lower()}_level')
+                if level_val and level_val != 'Select Level':
+                    rl.incubatee_level = level_val
+                    rl.save()
+
+        # Both can add comments
+        comment_text = request.POST.get('comment')
+        if comment_text and comment_text.strip():
+            Comment.objects.create(
+                deliverable=deliverable,
+                user=request.user,
+                content=comment_text.strip()
+            )
+
+        deliverable.save()
+        if not messages.get_messages(request):
+            messages.success(request, 'Deliverable details updated successfully.')
+            
+    return redirect('view_milestone', startup_id=startup_id, milestone_id=milestone_id)
+
+@login_required
+def set_password(request):
+    if request.user.has_usable_password():
+        return redirect('dashboard')
+        
+    if request.method == 'POST':
+        form = SetPasswordForm(request.user, request.POST)
+        if form.is_valid():
+            user = form.save()
+            update_session_auth_hash(request, user)  # Important, to update the session with the new password
+            messages.success(request, 'Your password was successfully updated!')
+            return redirect('dashboard')
+        else:
+            messages.error(request, 'Please correct the error below.')
+    else:
+        form = SetPasswordForm(request.user)
+    return render(request, 'set_password.html', {'form': form})
+
+@login_required
+def delete_deliverable_file(request, file_id):
+    if request.method == 'POST':
+        deliverable_file = get_object_or_404(DeliverableFile, id=file_id)
+        startup = deliverable_file.deliverable.milestone.startup
+        
+        # Check permissions: Admin can delete anything. Incubatees can only delete their own startup's incubatee files.
+        is_admin = request.user.role in ['admin', 'super_admin']
+        is_member = request.user in startup.members.all() or request.user == startup.owner
+        
+        if is_admin or (is_member and deliverable_file.uploaded_by_role == 'incubatee'):
+            # Delete physical file
+            if deliverable_file.file:
+                deliverable_file.file.delete(save=False)
+            # Delete database record
+            deliverable_file.delete()
+            return JsonResponse({'success': True})
+    return JsonResponse({'success': False}, status=403)
+
+@login_required
+def read_notification(request, notification_id):
+    notif = get_object_or_404(Notification, id=notification_id, recipient=request.user)
+    notif.is_read = True
+    notif.save()
+    return redirect(notif.link)
+
+@login_required
+def settings_view(request):
+    user = request.user
+    is_admin = user.role in ['admin', 'super_admin']
+    
+    # Forms
+    password_form = PasswordChangeForm(user)
+    
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'change_password':
+            password_form = PasswordChangeForm(user, request.POST)
+            if password_form.is_valid():
+                user = password_form.save()
+                update_session_auth_hash(request, user)  # Keep user logged in
+                messages.success(request, 'Password successfully updated!')
+                return redirect('settings')
+            else:
+                messages.error(request, 'Please correct the errors below.')
+        
+        elif action == 'upload_picture':
+            if 'profile_picture' in request.FILES:
+                # Delete old picture file if exists
+                if user.profile_picture:
+                    user.profile_picture.delete(save=False)
+                user.profile_picture = request.FILES['profile_picture']
+                user.save()
+                messages.success(request, 'Profile picture updated!')
+            else:
+                messages.error(request, 'Please select an image to upload.')
+            return redirect('settings')
+        
+        elif action == 'remove_picture':
+            if user.profile_picture:
+                user.profile_picture.delete(save=False)
+                user.profile_picture = None
+                user.save()
+                messages.success(request, 'Profile picture removed.')
+            return redirect('settings')
+                
+    # Admin global templates
+    milestone_templates = MilestoneTemplate.objects.all().order_by('milestone_progress') if is_admin else None
+
+    context = {
+        'is_admin': is_admin,
+        'password_form': password_form,
+        'milestone_templates': milestone_templates,
+    }
+    return render(request, 'settings/index.html', context)
+
+@login_required
+def add_milestone_template(request):
+    if request.user.role not in ['admin', 'super_admin']:
+        return HttpResponse('Unauthorized', status=403)
+        
+    if request.method == 'POST':
+        title = request.POST.get('title')
+        description = request.POST.get('description')
+        progress = request.POST.get('milestone_progress', 1)
+        
+        try:
+            MilestoneTemplate.objects.create(
+                title=title,
+                description=description,
+                milestone_progress=int(progress)
+            )
+            messages.success(request, 'Milestone template added successfully.')
+        except Exception as e:
+            messages.error(request, f'Failed to add template: {str(e)}')
+            
+    return redirect('settings')
+
+@login_required
+def delete_milestone_template(request, template_id):
+    if request.user.role not in ['admin', 'super_admin']:
+        return HttpResponse('Unauthorized', status=403)
+        
+    if request.method == 'POST':
+        template = get_object_or_404(MilestoneTemplate, id=template_id)
+        template.delete()
+        messages.success(request, 'Milestone template deleted.')
+        
+    return redirect('settings')
+
+@login_required
+def add_deliverable_template(request):
+    if request.user.role not in ['admin', 'super_admin']:
+        return HttpResponse('Unauthorized', status=403)
+        
+    if request.method == 'POST':
+        milestone_id = request.POST.get('milestone_template_id')
+        name = request.POST.get('name')
+        requirements = request.POST.get('requirements')
+        admin_file = request.FILES.get('admin_file')
+        
+        try:
+            mt = get_object_or_404(MilestoneTemplate, id=milestone_id)
+            DeliverableTemplate.objects.create(
+                milestone_template=mt,
+                name=name,
+                requirements=requirements,
+                admin_file=admin_file
+            )
+            messages.success(request, 'Deliverable template added.')
+        except Exception as e:
+            messages.error(request, f'Failed to add deliverable: {str(e)}')
+            
+    return redirect('settings')
+
+@login_required
+def delete_deliverable_template(request, template_id):
+    if request.user.role not in ['admin', 'super_admin']:
+        return HttpResponse('Unauthorized', status=403)
+        
+    if request.method == 'POST':
+        dt = get_object_or_404(DeliverableTemplate, id=template_id)
+        dt.delete()
+        messages.success(request, 'Deliverable template removed.')
+        
+    return redirect('settings')
+
+@login_required
+def edit_milestone_template(request, template_id):
+    if request.user.role not in ['admin', 'super_admin']:
+        return HttpResponse('Unauthorized', status=403)
+        
+    if request.method == 'POST':
+        mt = get_object_or_404(MilestoneTemplate, id=template_id)
+        mt.title = request.POST.get('title', mt.title)
+        mt.description = request.POST.get('description', mt.description)
+        mt.milestone_progress = request.POST.get('milestone_progress', mt.milestone_progress)
+        mt.save()
+        messages.success(request, 'Milestone template updated.')
+        
+    return redirect('settings')
+
+@login_required
+def edit_deliverable_template(request, template_id):
+    if request.user.role not in ['admin', 'super_admin']:
+        return HttpResponse('Unauthorized', status=403)
+        
+    if request.method == 'POST':
+        dt = get_object_or_404(DeliverableTemplate, id=template_id)
+        dt.name = request.POST.get('name', dt.name)
+        dt.requirements = request.POST.get('requirements', dt.requirements)
+        if 'admin_file' in request.FILES:
+            dt.admin_file = request.FILES.get('admin_file')
+        dt.save()
+        messages.success(request, 'Deliverable template updated.')
+        
+    return redirect('settings')

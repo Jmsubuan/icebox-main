@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="glass-card mb-lg relative overflow-hidden">
+    <!-- Background Gradient element for visual pop -->
+    <div
+        style="position: absolute; top: 0; right: 0; width: 300px; height: 300px; background: radial-gradient(circle, var(--bg-gradient-1) 0%, transparent 70%); opacity: 0.5; pointer-events: none;">
+    </div>
+
+    <div class="flex justify-between items-center mb-md">
+        <h2 class="heading-lg">Account Settings</h2>
+    </div>
+
+    <!-- User Profile Picture -->
+    <div class="glass-container p-md mb-lg" style="border-radius: var(--radius-lg);">
+        <h3 class="heading-md mb-sm">Profile Picture</h3>
+        <p class="text-secondary text-sm mb-md">Upload or change your profile picture.</p>
+
+        <div class="flex items-center gap-lg" style="flex-wrap: wrap;">
+            <div style="position: relative;">
+                {% if user.profile_picture %}
+                <img id="avatar-preview" src="{{ user.profile_picture.url }}" alt="Profile"
+                    style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid var(--border-color);">
+                {% else %}
+                <div id="avatar-preview"
+                    style="width: 100px; height: 100px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-color), var(--brand-teal)); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 2rem; color: #fff; text-transform: uppercase; border: 3px solid var(--border-color);">
+                    {{ user.first_name|slice:":1" }}{{ user.last_name|slice:":1" }}
+                </div>
+                {% endif %}
+            </div>
+
+            <div style="flex: 1;">
+                <form method="post" action="{% url 'settings' %}" enctype="multipart/form-data" style="margin-bottom: 0.5rem;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="upload_picture">
+                    <div class="flex items-center gap-sm" style="flex-wrap: wrap;">
+                        <input type="file" name="profile_picture" accept="image/*" id="picture-input"
+                            class="form-control" style="font-size: 0.85rem; padding: 0.4rem; flex: 1; min-width: 200px;">
+                        <button type="submit" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.5rem 1.25rem;">Upload</button>
+                    </div>
+                </form>
+
+                {% if user.profile_picture %}
+                <form method="post" action="{% url 'settings' %}" style="display: inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="remove_picture">
+                    <button type="submit" class="btn btn-ghost" style="font-size: 0.8rem; color: var(--danger-color); padding: 0.35rem 0.75rem;"
+                        onclick="return confirm('Remove your profile picture?')">Remove Picture</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- User preferences (Password) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg mb-lg">
+        <!-- Password Settings -->
+        <div class="glass-container p-md" style="border-radius: var(--radius-lg);">
+            <h3 class="heading-md mb-sm">Change Password</h3>
+            <p class="text-secondary text-sm mb-md">Update your account password.</p>
+
+            <form method="post" action="{% url 'settings' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="change_password">
+
+                {% for field in password_form %}
+                <div class="form-group mb-sm">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                    <small class="text-xs text-muted">{{ field.help_text|safe }}</small>
+                    {% endif %}
+                    {% if field.errors %}
+                    <div class="text-xs" style="color: var(--danger-color); margin-top: 5px;">
+                        {% for error in field.errors %}
+                        {{ error }}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+
+                <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Update Password</button>
+            </form>
+        </div>
+    </div>
+
+    {% if is_admin %}
+    <!-- Admin Global Templates Settings -->
+    <div class="mt-xl pt-lg" style="border-top: 1px solid var(--border-color);">
+        <h2 class="heading-lg mb-xs">Global Templates Management</h2>
+        <p class="text-secondary mb-md">Manage the baseline Milestone and Deliverable templates used for new startups.
+        </p>
+
+        <!-- Add Milestone Template -->
+        <div class="mb-lg">
+            <h3 class="heading-md mb-sm">Milestone Templates</h3>
+            <form action="{% url 'add_milestone_template' %}" method="post" class="flex items-end gap-sm mb-md">
+                {% csrf_token %}
+                <div class="form-group flex-1">
+                    <label class="form-label text-xs">Title</label>
+                    <input type="text" name="title" class="form-control" required placeholder="Milestone Title">
+                </div>
+                <div class="form-group flex-1">
+                    <label class="form-label text-xs">Description</label>
+                    <input type="text" name="description" class="form-control" placeholder="Short description">
+                </div>
+                <div class="form-group" style="width: 100px;">
+                    <label class="form-label text-xs">Order</label>
+                    <input type="number" name="milestone_progress" class="form-control" value="1" min="1" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Add</button>
+            </form>
+
+            <!-- List of existing templates -->
+            <div class="timeline-container">
+                {% for template in milestone_templates %}
+                <div class="glass-container p-md mb-md" style="border-radius: var(--radius-md);">
+                    <div class="flex justify-between items-start mb-sm cursor-pointer" onclick="const el = document.getElementById('deliv-ms-{{ template.id }}'); const icon = document.getElementById('icon-ms-{{ template.id }}'); if(el.style.display === 'none') { el.style.display = 'block'; icon.style.transform = 'rotate(90deg)'; } else { el.style.display = 'none'; icon.style.transform = 'rotate(0deg)'; }">
+                        <div>
+                            <span class="badge badge-info mb-1">Index: {{ template.milestone_progress }}</span>
+                            <h4 class="heading-md flex items-center gap-xs">
+                                <svg id="icon-ms-{{ template.id }}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transition: transform 0.2s;"><path d="M9 18l6-6-6-6"/></svg>
+                                {{ template.title }}
+                            </h4>
+                            {% if template.description %}<p class="text-sm text-secondary">{{ template.description }}
+                            </p>{% endif %}
+                        </div>
+                        <div class="flex gap-xs" onclick="event.stopPropagation()">
+                            <button type="button" class="btn btn-ghost text-xs p-1" onclick="document.getElementById('edit-ms-{{ template.id }}').style.display = document.getElementById('edit-ms-{{ template.id }}').style.display === 'none' ? 'block' : 'none';" style="color: var(--primary-color);">Edit</button>
+                            <form action="{% url 'delete_milestone_template' template.id %}" method="post"
+                                onsubmit="return confirm('Are you sure you want to delete this template? Details mapping will be lost.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger text-xs p-1"
+                                    style="color: var(--danger-color); background: rgba(239,35,60,0.1); border-radius: var(--radius-sm);">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Edit Milestone Form Toggle -->
+                    <div id="edit-ms-{{ template.id }}" style="display: none; padding: 10px; background: rgba(0,0,0,0.05); border-radius: var(--radius-sm); margin-bottom: 15px;">
+                        <form action="{% url 'edit_milestone_template' template.id %}" method="post" class="flex items-end gap-sm">
+                            {% csrf_token %}
+                            <div class="form-group flex-1">
+                                <label class="text-xs">Title</label>
+                                <input type="text" name="title" value="{{ template.title }}" class="form-control" style="font-size:0.8rem; padding: 0.4rem;" required>
+                            </div>
+                            <div class="form-group flex-2">
+                                <label class="text-xs">Description</label>
+                                <input type="text" name="description" value="{{ template.description|default:'' }}" class="form-control" style="font-size:0.8rem; padding: 0.4rem;">
+                            </div>
+                            <div class="form-group" style="width: 70px;">
+                                <label class="text-xs">Order</label>
+                                <input type="number" name="milestone_progress" value="{{ template.milestone_progress }}" class="form-control" style="font-size:0.8rem; padding: 0.4rem;" required min="1">
+                            </div>
+                            <button type="submit" class="btn btn-primary text-xs" style="padding: 0.4rem 0.8rem;">Save</button>
+                        </form>
+                    </div>
+
+                    <!-- Deliverable Templates within this Milestone Template -->
+                    <div id="deliv-ms-{{ template.id }}" style="display: none;" class="pl-md mt-sm" style="border-left: 2px solid var(--border-color);">
+                        <h5 class="text-xs font-bold text-muted uppercase mb-sm">Deliverables</h5>
+
+                        <!-- List -->
+                        <ul class="mb-sm" style="list-style: none; padding: 0;">
+                            {% for dt in template.deliverable_templates.all %}
+                            <li class="flex justify-between items-center bg-background p-sm mb-xs"
+                                style="border-radius: var(--radius-sm);">
+                                <div>
+                                    <span class="text-sm font-medium">{{ dt.name }}</span>
+                                    {% if dt.requirements %}<span class="text-xs text-muted block break-words"
+                                        style="max-width:300px;">{{ dt.requirements }}</span>{% endif %}
+                                    {% if dt.admin_file %}
+                                        <span class="badge badge-success text-xs mt-1 block w-fit" style="position: static;">Has File attachment</span>
+                                    {% endif %}
+                                </div>
+                                <div class="flex gap-xs">
+                                    <button type="button" class="btn btn-ghost text-xs p-1" onclick="document.getElementById('edit-dt-{{ dt.id }}').style.display = document.getElementById('edit-dt-{{ dt.id }}').style.display === 'none' ? 'block' : 'none';" style="color: var(--primary-color);">Edit</button>
+                                    <form action="{% url 'delete_deliverable_template' dt.id %}" method="post">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-ghost text-xs p-1"
+                                            style="color: var(--danger-color);">Remove</button>
+                                    </form>
+                                </div>
+                            </li>
+                            <!-- Edit Deliverable Toggle -->
+                            <li id="edit-dt-{{ dt.id }}" style="display: none; background: rgba(0,0,0,0.02); padding: 10px; border-radius: var(--radius-sm); margin-bottom: 5px;">
+                                <form action="{% url 'edit_deliverable_template' dt.id %}" method="post" enctype="multipart/form-data" class="flex flex-col gap-sm">
+                                    {% csrf_token %}
+                                    <div class="flex items-center gap-sm">
+                                        <input type="text" name="name" value="{{ dt.name }}" class="form-control" style="font-size:0.8rem; padding: 0.4rem; flex: 1;" required>
+                                        <input type="text" name="requirements" value="{{ dt.requirements|default:'' }}" class="form-control" style="font-size:0.8rem; padding: 0.4rem; flex: 2;">
+                                    </div>
+                                    <div class="flex items-center gap-sm justify-between">
+                                        <input type="file" name="admin_file" class="form-control" style="font-size:0.8rem; padding: 0.2rem; flex: 1;">
+                                        <button type="submit" class="btn btn-primary text-xs" style="padding: 0.4rem 1rem;">Save Setup</button>
+                                    </div>
+                                </form>
+                            </li>
+                            {% endfor %}
+                        </ul>
+
+                        <!-- Add Deliverable Form -->
+                        <form action="{% url 'add_deliverable_template' %}" method="post" enctype="multipart/form-data"
+                            class="flex items-center gap-xs mt-xs">
+                            {% csrf_token %}
+                            <input type="hidden" name="milestone_template_id" value="{{ template.id }}">
+                            <input type="text" name="name" class="form-control"
+                                style="font-size: 0.8rem; padding: 0.25rem 0.5rem; flex: 1;" required
+                                placeholder="Deliverable name">
+                            <input type="text" name="requirements" class="form-control"
+                                style="font-size: 0.8rem; padding: 0.25rem 0.5rem; flex: 2;"
+                                placeholder="Requirements...">
+                            <input type="file" name="admin_file" class="form-control"
+                                style="font-size: 0.8rem; padding: 0.2rem 0.5rem; flex: 1;">
+                            <button type="submit" class="btn btn-primary"
+                                style="font-size: 0.8rem; padding: 0.25rem 0.5rem;">+</button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted text-sm italic">No global templates defined yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Styles for forms matching the theme -->
+<style>
+    /* Styling for the django generated form inputs */
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="email"],
+    select.form-control {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        background-color: var(--background-color);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        color: var(--text-color);
+        font-family: inherit;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    input[type="number"]:focus,
+    input[type="email"]:focus,
+    select.form-control:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.15);
+    }
+</style>
+{% endblock %}

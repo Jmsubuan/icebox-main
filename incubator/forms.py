@@ -9,7 +9,7 @@ class LoginForm(forms.Form):
         'autocomplete': 'username',
         'id': 'id_username'
     }))
-    password = forms.CharField(widget=forms.PasswordInput(attrs={
+    password = forms.CharField(required=False, widget=forms.PasswordInput(attrs={
         'class': 'form-control', 
         'placeholder': 'Password',
         'autocomplete': 'current-password',
@@ -17,11 +17,9 @@ class LoginForm(forms.Form):
     }))
 
 class AdminCreationForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}))
-    
     class Meta:
         model = User
-        fields = ['username', 'email', 'password', 'first_name', 'last_name']
+        fields = ['username', 'email', 'first_name', 'last_name']
         widgets = {
             'username': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
@@ -31,16 +29,23 @@ class AdminCreationForm(forms.ModelForm):
 
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.set_password(self.cleaned_data["password"])
+        user.set_unusable_password()
         user.role = 'admin'
         if commit:
             user.save()
         return user
 
 class StartupForm(forms.ModelForm):
+    starting_milestone = forms.ChoiceField(
+        choices=[(1, 'Milestone 1'), (2, 'Milestone 2'), (3, 'Milestone 3'), (4, 'Milestone 4')],
+        initial=1,
+        widget=forms.Select(attrs={'class': 'form-control'}),
+        help_text="Select which milestone the startup will begin at. Prior milestones will be marked as completed."
+    )
+
     class Meta:
         model = Startup
-        fields = ['name', 'description', 'email', 'contact_number', 'logo']
+        fields = ['name', 'description', 'email', 'contact_number', 'logo', 'starting_milestone']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),

@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+
+{% block title %}Active Startups{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <!-- Header Row -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+        <h2 style="font-size: 1.8rem; font-weight: 700; color: #2d3748; margin: 0;">Active Startups</h2>
+        
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <a href="{% url 'add_startup' %}" class="btn btn-primary" style="padding: 0.5rem 1rem; border-radius: 6px; font-weight: 600; font-size: 0.9rem; text-decoration: none; display: flex; align-items: center; gap: 0.4rem; background: #607d8b; border: none; box-shadow: 0 2px 4px rgba(96, 125, 139, 0.3);">
+                <span style="font-size: 1.1rem; line-height: 1;">+</span> New Startup
+            </a>
+            
+            <div style="position: relative;">
+                <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #a0aec0;">🔍</span>
+                <input type="text" placeholder="Search..." style="padding: 0.5rem 1rem 0.5rem 2.2rem; border-radius: 6px; border: 1px solid #cbd5e0; background: white; font-size: 0.9rem; width: 200px; outline: none; box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);">
+            </div>
+            
+            <button style="padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid #cbd5e0; background: white; font-weight: 600; font-size: 0.9rem; color: #4a5568; display: flex; align-items: center; gap: 0.4rem; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                <span style="color: #718096;">Y</span> All Startups <span style="font-size: 0.7rem; margin-left: 0.2rem;">▼</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Startups Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem;">
+        {% for startup in startups %}
+        <div class="neu-card" style="padding: 2rem 1.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; border-radius: 12px; background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(10px); cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;" onclick="window.location.href='{% url 'view_startup' startup.id %}'">
+            
+            <!-- Avatar -->
+            <div style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #1A4D8C, #14B8A6); margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 2px 4px rgba(255,255,255,0.3), 0 4px 8px rgba(0,0,0,0.15); overflow: hidden;">
+                {% if startup.logo %}
+                <img src="{{ startup.logo.url }}" alt="{{ startup.name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                <span style="color: white; font-size: 1.8rem; font-weight: bold; text-transform: uppercase;">{{ startup.name|slice:":2" }}</span>
+                {% endif %}
+            </div>
+            
+            <!-- Name -->
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: #2d3748; margin-bottom: 1.5rem; width: 100%;">{{ startup.name }}</h3>
+            
+            <!-- Milestones List -->
+            <div style="width: 100%; text-align: left; font-size: 0.85rem; color: #4a5568;">
+                {% for milestone in startup.milestones.all|dictsort:"milestone_progress" %}
+                    <div style="margin-bottom: 0.4rem; display: flex; align-items: flex-start; gap: 0.4rem;">
+                        <span style="color: #718096; font-size: 0.7rem; margin-top: 2px;">›</span>
+                        <div style="flex: 1; font-weight: {% if milestone == startup.current_milestone %}600{% else %}500{% endif %}; color: {% if milestone == startup.current_milestone %}#2d3748{% else %}#4a5568{% endif %};">
+                            Milestone {{ milestone.milestone_progress }}
+                            
+                            {% if milestone.status == 'completed' %}
+                                <span style="color: #10B981; font-weight: bold; margin-left: 0.2rem;">✔️</span>
+                            {% elif milestone == startup.current_milestone %}
+                                <!-- Active Milestone: Show deliverables -->
+                                <div style="margin-top: 0.3rem; margin-left: 0.5rem; display: flex; flex-direction: column; gap: 0.2rem; font-weight: normal; font-size: 0.8rem;">
+                                    {% for deliverable in milestone.deliverables.all %}
+                                        <div style="display: flex; justify-content: space-between;">
+                                            <span>- {{ deliverable.name|truncatechars:20 }}</span>
+                                            {% if deliverable.status == 'approved' %}
+                                                <span style="color: #10B981;">✔️</span>
+                                            {% else %}
+                                                <span style="color: #EF4444; font-size: 0.7rem; margin-top: 2px;">❌</span>
+                                            {% endif %}
+                                        </div>
+                                    {% empty %}
+                                        <span style="color: #a0aec0; font-style: italic;">No deliverables</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <!-- Future Milestone -->
+                                <span style="color: #EF4444; font-size: 0.7rem; margin-left: 0.2rem;">❌</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% empty %}
+                    <div style="text-align: center; color: #a0aec0; font-style: italic; margin-top: 1rem;">No milestones configured.</div>
+                {% endfor %}
+            </div>
+            
+        </div>
+        {% empty %}
+        <div style="grid-column: 1 / -1; padding: 4rem 2rem; text-align: center; background: rgba(255,255,255,0.5); border-radius: 12px; backdrop-filter: blur(10px);">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">🚀</div>
+            <h3 style="font-size: 1.25rem; font-weight: 600; color: #2d3748; margin-bottom: 0.5rem;">No Startups Yet</h3>
+            <p style="color: #718096; margin-bottom: 1.5rem;">Get started by registering your first startup in the incubator program.</p>
+            <a href="{% url 'add_startup' %}" class="btn btn-primary" style="padding: 0.75rem 1.5rem; text-decoration: none; display: inline-block;">Add Startup</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
