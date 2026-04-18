@@ -205,9 +205,16 @@
 
 <div class="login-wrapper">
     <div class="login-card">
-        
+
         <!-- Left Side: Login Form -->
         <div class="login-left">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'danger' %}error{% else %}{{ message.tags }}{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
             <h1 class="heading-lg mb-sm" style="color: var(--text-primary);">Sign In</h1>
             <p class="text-sm text-muted mb-lg">Welcome back! Please enter your details.</p>
             

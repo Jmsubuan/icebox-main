@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import login, authenticate, logout
+from django.contrib.auth import login, authenticate, logout, update_session_auth_hash
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -9,7 +9,7 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.utils import translation
 from django.conf import settings
 from .forms import LoginForm, StartupForm, AdminCreationForm, ProgressReportForm, StartupMemberForm
-from django.db.models import Count, Exists, OuterRef, Prefetch
+from django.db.models import Count, Exists, OuterRef, Prefetch, Max
 from django.shortcuts import HttpResponse
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
@@ -201,9 +201,15 @@ def delete_startup(request, startup_id):
 
 @login_required
 def add_startup(request):
+
+    name = request.POST.get('name')
     # Allow admins and super admins
     if request.user.role not in ['admin', 'super_admin']:
         return redirect('dashboard')
+
+    if Startup.objects.filter(name=name).exists():
+        messages.error(request, 'Startup already exists.')
+        return redirect('add_startup')
 
     if request.method == 'POST':
         form = StartupForm(request.POST, request.FILES, user=request.user)
@@ -318,7 +324,7 @@ def attach_admin_file(request, deliverable_id):
         link = reverse('view_milestone', args=[deliverable.milestone.startup.id, deliverable.milestone.id])
         msg = f"Admin uploaded a file for '{deliverable.name}'"
         members = list(deliverable.milestone.startup.members.all())
-        recipients = set([m.user for m in members] + [deliverable.milestone.startup.owner])
+        recipients = set([m.user for m in members] + [deliverable.milestone.startup.owner] if deliverable.milestone.startup.owner else [m.user for m in members])
         for recipient in recipients:
             Notification.objects.create(recipient=recipient, message=msg, link=link)
             
@@ -361,13 +367,48 @@ def attach_incubatee_file(request, deliverable_id):
 
 @login_required
 def add_member(request, startup_id):
+
+    first_name = request.POST.get('first_name')
+    middle_name = request.POST.get('middle_name')
+    lastname = request.POST.get('last_name')
+    email_exist = request.POST.get('email')
+    number = request.POST.get('contact_number')
+
     if request.user.role not in ['admin', 'super_admin']:
         return redirect('dashboard')
+
+    # if User.objects.filter(last_name=lastname).exists():
+    #     messages.error(request, 'A user with this last name already exists. Please modify the last name to create a unique username.')
+    #     return render(request, 'startups/add_member.html', {'form': form, 'startup': startup})
     
+    # if User.objects.filter(email=email_exist).exists():
+    #     messages.error(request, 'A user with this email already exists.')
+    #     return render(request, 'startups/add_member.html', {'form': form, 'startup': startup})
+    
+    # if User.objects.filter(contact_number=number).exists():
+    #     messages.error(request, 'A user with this contact number already exists.')
+    #     return render(request, 'startups/add_member.html', {'form': form, 'startup': startup})
+
+
     startup = get_object_or_404(Startup, id=startup_id)
     
     if request.method == 'POST':
         form = StartupMemberForm(request.POST)
+
+        if User.objects.filter(last_name=lastname).exists() and User.objects.filter(first_name=first_name).exists() and User.objects.filter(middle_name=middle_name).exists():
+            existsname = f"{first_name} {middle_name} {lastname}"
+            messages.error(request, f'A user with this {existsname} already exists. Please modify the last name to create a unique username.')
+            return redirect('add_member', startup_id=startup.id)
+    
+        if User.objects.filter(email=email_exist).exists():
+            messages.error(request, 'A user with this email already exists.')
+            return redirect('add_member', startup_id=startup.id)
+
+    
+        if User.objects.filter(contact_number=number).exists():
+            messages.error(request, 'A user with this contact number already exists.')
+            return redirect('add_member', startup_id=startup.id)
+        
         if form.is_valid():
             # Extract data
             first_name = form.cleaned_data['first_name']
@@ -455,7 +496,7 @@ def delete_member(request, startup_id, member_id):
         username_display = user.get_full_name() or user.username
         user.delete()
         messages.success(request, f'Account {username_display} deleted and removed from {startup.name}.')
-        return redirect('dashboard')
+        return redirect('view_startup', startup_id=startup.id)
 
     messages.success(request, f'Member {user.get_full_name() or user.username} removed from {startup.name}.')
     return redirect('view_startup', startup_id=startup.id)
@@ -573,22 +614,20 @@ def update_deliverable_details(request, deliverable_id):
     if request.method == 'POST':
         action = request.POST.get('action') # 'save', 'revision', 'done'
         
-        # Admin can update requirements and due date
-        for rl in deliverable.readiness_levels.all():
-            incubatee_val = request.POST.get(f'rl_incubatee_{rl.id}')
-            admin_val = request.POST.get(f'rl_admin_{rl.id}')
-
-            if incubatee_val is not None:
-                rl.incubatee_level = incubatee_val
-            if admin_val is not None and is_admin:
-                rl.admin_level = admin_val
-            rl.save()
+        # Update requirements and due date (only admins can change these)
+        if is_admin:
+            requirements = request.POST.get('requirements')
+            due_date = request.POST.get('due_date')
+            if requirements is not None:
+                deliverable.requirements = requirements
+            if due_date:
+                deliverable.due_date = due_date
             
         if is_admin:
             link = reverse('view_milestone', args=[startup_id, milestone_id])
             msg = f"Admin reviewed '{deliverable.name}'"
             members = list(deliverable.milestone.startup.members.all())
-            recipients = set([m.user for m in members] + [deliverable.milestone.startup.owner])
+            recipients = set(members + [deliverable.milestone.startup.owner] if deliverable.milestone.startup.owner else members)
             for recipient in recipients:
                 Notification.objects.create(recipient=recipient, message=msg, link=link)
             # Handle Readiness Level Checkboxes (Admin sets requirement)
@@ -743,19 +782,35 @@ def add_milestone_template(request):
     if request.method == 'POST':
         title = request.POST.get('title')
         description = request.POST.get('description')
-        progress = request.POST.get('milestone_progress', 1)
-        
+        latest_progress = MilestoneTemplate.objects.aggregate(max_progress=Max('milestone_progress'))['max_progress'] or 0
+        progress = latest_progress + 1
+        while MilestoneTemplate.objects.filter(milestone_progress=progress).exists():
+            progress += 1
         try:
             MilestoneTemplate.objects.create(
                 title=title,
                 description=description,
                 milestone_progress=int(progress)
             )
+
+            for startup in Startup.objects.all():
+                exist = Milestone.objects.filter(startup_id=startup.id, milestone_progress=progress).exists()
+                if not exist:
+                    Milestone.objects.create(
+                        startup=startup,
+                        milestone_progress=progress,
+                        title=title,
+                        description=description,
+                        status='pending'
+                    )
+
+
             messages.success(request, 'Milestone template added successfully.')
         except Exception as e:
             messages.error(request, f'Failed to add template: {str(e)}')
-            
+    
     return redirect('settings')
+
 
 @login_required
 def delete_milestone_template(request, template_id):
@@ -764,8 +819,14 @@ def delete_milestone_template(request, template_id):
         
     if request.method == 'POST':
         template = get_object_or_404(MilestoneTemplate, id=template_id)
+        milestone_progress = template.milestone_progress
+        
+        # Delete all Milestones with matching milestone_progress
+        Milestone.objects.filter(milestone_progress=milestone_progress).delete()
+        
+        # Delete the template
         template.delete()
-        messages.success(request, 'Milestone template deleted.')
+        messages.success(request, 'Milestone template and related milestones deleted.')
         
     return redirect('settings')
 

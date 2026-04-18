@@ -209,9 +209,9 @@
         <div class="flex justify-center mt-md">
             <form method="post" action="{% url 'add_milestone' startup.id %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-outline border-dashed hover:border-accent">
+                <!-- <button type="submit" class="btn btn-outline border-dashed hover:border-accent">
                     + Add New Milestone
-                </button>
+                </button> -->
             </form>
         </div>
         {% endif %}
