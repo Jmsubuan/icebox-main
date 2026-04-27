@@ -110,7 +110,7 @@
             <!-- Connecting Line -->
             <div class="absolute w-full bg-border" style="height: 4px; top: 3.5rem; left: 0; z-index: 0;"></div>
 
-            <div class="flex justify-between gap-lg" style="min-width: 600px;">
+            <div class="flex justify-between gap-lg dcss" style="min-width: 600px;">
                 {% for milestone in milestones %}
                 <div class="flex flex-col items-center flex-1 relative z-10 min-w-[200px]">
                     <!-- status icon moved into card -->
@@ -215,30 +215,6 @@
             </form>
         </div>
         {% endif %}
-    </div>
-
-    <!-- Reports Section -->
-    <div style="grid-column: span 1 / -1;">
-        <h2 class="heading-md mb-md">Progress Reports</h2>
-        <div class="grid gap-md" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
-            {% for report in reports %}
-            <div class="glass-card p-lg flex flex-col h-full hover:border-accent transition-colors cursor-default">
-                <div class="text-xs text-muted mb-xs flex justify-between">
-                    <span>{{ report.submitted_at|date:"F d, Y" }}</span>
-                    <span class="font-medium text-accent">{{ report.submitted_by.username }}</span>
-                </div>
-                <h4 class="heading-sm mb-sm">{{ report.title }}</h4>
-                <p class="text-sm text-secondary flex-grow mb-md">{{ report.description|truncatechars:120 }}</p>
-                <div class="pt-sm border-t border-glass text-xs text-right">
-                    <a href="#" class="text-accent hover:underline">View Full Report &rarr;</a>
-                </div>
-            </div>
-            {% empty %}
-            <div class="glass-card text-center py-lg text-muted col-span-full">
-                No reports submitted.
-            </div>
-            {% endfor %}
-        </div>
     </div>
 </div>
 {% endblock %}

@@ -11,6 +11,31 @@
         <div class="glass-card">
             <form method="post">
                 {% csrf_token %}
+
+                {% if current_milestone %}
+                <div class="mb-lg p-md rounded-md bg-surface-secondary">
+                    <div class="text-muted mb-xs">Current milestone</div>
+                    <div class="font-semibold">
+                        {% if current_milestone.title %}
+                            {{ current_milestone.title }}
+                        {% else %}
+                            Milestone {{ current_milestone.milestone_progress }}
+                        {% endif %}
+                    </div>
+
+                    {% if current_deliverable %}
+                    <div class="text-muted mt-sm">Current deliverable</div>
+                    <div class="font-semibold">{{ current_deliverable.name }}</div>
+                    {% else %}
+                    <div class="text-sm text-muted mt-sm">No active deliverable found for the current milestone.</div>
+                    {% endif %}
+                </div>
+                {% else %}
+                <div class="mb-lg p-md rounded-md bg-surface-secondary text-sm text-muted">
+                    No active milestone is available for this startup right now.
+                </div>
+                {% endif %}
+
                 <div class="grid gap-md">
                     {% for field in form %}
                     <div class="form-group">

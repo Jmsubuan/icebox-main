@@ -83,18 +83,47 @@ def super_admin_dashboard(request):
         members_count=Count('startupmember')
     )
     
-    # Get upcoming deliverable dates
-    upcoming_deliverables = Deliverable.objects.filter(due_date__isnull=False).values_list('due_date', flat=True)
-    deliverable_dates = [d.strftime('%Y-%m-%d') for d in upcoming_deliverables if d]
+    # Get upcoming deliverable dates and details for the right-hand widget
+    upcoming_deliverables_qs = Deliverable.objects.filter(due_date__isnull=False).select_related('milestone__startup').order_by('due_date')[:5]
+    deliverable_dates = [d.due_date.strftime('%Y-%m-%d') for d in upcoming_deliverables_qs if d.due_date]
+    upcoming_deliverables = []
+    today = timezone.localdate()
+    for d in upcoming_deliverables_qs:
+        milestone_label = d.milestone.title or f"Milestone {d.milestone.milestone_progress or ''}".strip()
+        due_date = d.due_date
+        delta_days = (due_date - today).days
+        if delta_days < 0:
+            due_label = 'overdue'
+        elif delta_days == 0:
+            due_label = 'today'
+        elif delta_days == 1:
+            due_label = 'tomorrow'
+        else:
+            due_label = f'in {delta_days} days'
+
+        announcement_text = (
+            f"{d.milestone.startup.name}'s {milestone_label} deliverable '{d.name}' "
+            f"is due {due_label}."
+        )
+
+        upcoming_deliverables.append({
+            'due_date': due_date.strftime('%b %d'),
+            'deliverable_name': d.name,
+            'milestone_name': milestone_label,
+            'startup_name': d.milestone.startup.name,
+            'due_date_full': due_date.strftime('%Y-%m-%d'),
+            'announcement_text': announcement_text,
+        })
     
     context = {
-        'admins': admins, 
-        'incubatees': incubatees, 
+        'admins': admins,
+        'incubatees': incubatees,
         'startups': startups,
         'total_startups': startups.count(),
         'total_admins': admins.count(),
         'total_users': User.objects.count(),
-        'deliverable_dates': json.dumps(deliverable_dates)
+        'deliverable_dates': json.dumps(deliverable_dates),
+        'upcoming_deliverables': upcoming_deliverables,
     }
     return render(request, 'dashboard/super_admin.html', context)
 
@@ -103,17 +132,46 @@ def admin_dashboard(request):
         members_count=Count('startupmember')
     )
     recent_reports = ProgressReport.objects.select_related('startup', 'submitted_by').order_by('-submitted_at')[:10]
-    
-    # Get upcoming deliverable dates
-    upcoming_deliverables = Deliverable.objects.filter(due_date__isnull=False).values_list('due_date', flat=True)
-    deliverable_dates = [d.strftime('%Y-%m-%d') for d in upcoming_deliverables if d]
+
+    # Get upcoming deliverable dates and announcement data
+    upcoming_deliverables_qs = Deliverable.objects.filter(due_date__isnull=False).select_related('milestone__startup').order_by('due_date')[:5]
+    deliverable_dates = [d.due_date.strftime('%Y-%m-%d') for d in upcoming_deliverables_qs if d.due_date]
+    upcoming_deliverables = []
+    today = timezone.localdate()
+    for d in upcoming_deliverables_qs:
+        milestone_label = d.milestone.title or f"Milestone {d.milestone.milestone_progress or ''}".strip()
+        due_date = d.due_date
+        delta_days = (due_date - today).days
+        if delta_days < 0:
+            due_label = 'overdue'
+        elif delta_days == 0:
+            due_label = 'today'
+        elif delta_days == 1:
+            due_label = 'tomorrow'
+        else:
+            due_label = f'in {delta_days} days'
+
+        announcement_text = (
+            f"{d.milestone.startup.name}'s {milestone_label} deliverable '{d.name}' "
+            f"is due {due_label}."
+        )
+
+        upcoming_deliverables.append({
+            'due_date': due_date.strftime('%b %d'),
+            'deliverable_name': d.name,
+            'milestone_name': milestone_label,
+            'startup_name': d.milestone.startup.name,
+            'due_date_full': due_date.strftime('%Y-%m-%d'),
+            'announcement_text': announcement_text,
+        })
     
     context = {
         'startups': startups, 
         'recent_reports': recent_reports,
         'total_startups': startups.count(),
         'total_users': User.objects.count(),
-        'deliverable_dates': json.dumps(deliverable_dates)
+        'deliverable_dates': json.dumps(deliverable_dates),
+        'upcoming_deliverables': upcoming_deliverables,
     }
     return render(request, 'dashboard/admin.html', context)
 
@@ -526,6 +584,15 @@ def add_milestone(request, startup_id):
 @login_required
 def submit_progress(request, startup_id):
     startup = get_object_or_404(Startup, id=startup_id)
+
+    current_milestone = None
+    current_deliverable = None
+    for milestone in startup.milestones.order_by('milestone_progress'):
+        if milestone.status != 'completed' and not milestone.is_locked():
+            current_milestone = milestone
+            current_deliverable = milestone.deliverables.filter(status__in=['pending', 'submitted']).order_by('id').first()
+            break
+
     if request.method == 'POST':
         form = ProgressReportForm(request.POST)
         if form.is_valid():
@@ -534,10 +601,24 @@ def submit_progress(request, startup_id):
             report.submitted_by = request.user
             report.save()
             messages.success(request, 'Report submitted.')
+            # Redirect to the current active milestone for this startup so incubatees can see deliverables.
+            if current_milestone:
+                return redirect('view_milestone', startup_id=startup.id, milestone_id=current_milestone.id)
             return redirect('view_startup', startup_id=startup.id)
     else:
-        form = ProgressReportForm()
-    return render(request, 'startups/submit_report.html', {'form': form, 'startup': startup})
+        initial = {}
+        if current_milestone:
+            initial['title'] = current_milestone.title or f"Milestone {current_milestone.milestone_progress}"
+        if current_deliverable:
+            initial['description'] = f"Submission report for {current_deliverable.name}"
+        form = ProgressReportForm(initial=initial)
+
+    return render(request, 'startups/submit_report.html', {
+        'form': form,
+        'startup': startup,
+        'current_milestone': current_milestone,
+        'current_deliverable': current_deliverable,
+    })
 
 @login_required
 def view_milestone(request, startup_id, milestone_id):
@@ -784,10 +865,12 @@ def add_milestone_template(request):
         description = request.POST.get('description')
         latest_progress = MilestoneTemplate.objects.aggregate(max_progress=Max('milestone_progress'))['max_progress'] or 0
         progress = latest_progress + 1
+        deliverable_count = int(request.POST.get('deliverables_count', 0))
+        count = 1
         while MilestoneTemplate.objects.filter(milestone_progress=progress).exists():
             progress += 1
         try:
-            MilestoneTemplate.objects.create(
+            newmilestone_template = MilestoneTemplate.objects.create(
                 title=title,
                 description=description,
                 milestone_progress=int(progress)
@@ -803,6 +886,28 @@ def add_milestone_template(request):
                         description=description,
                         status='pending'
                     )
+            while count <= deliverable_count:
+                name = "Deliverable " + str(count)
+                requirements = "Requirements for " + title
+                
+                DeliverableTemplate.objects.create(
+                    milestone_template=newmilestone_template,
+                    name=name,
+                    requirements=requirements
+                )
+                count += 1
+
+            for startup in Startup.objects.all():
+                milestone = Milestone.objects.filter(startup_id=startup.id, milestone_progress=progress).first()
+                if milestone:
+                    for dt in newmilestone_template.deliverable_templates.all():
+                        Deliverable.objects.create(
+                            milestone=milestone,
+                            template=dt,
+                            name=dt.name,
+                            requirements=dt.requirements or "See template requirements",
+                            status='pending'
+                        )
 
 
             messages.success(request, 'Milestone template added successfully.')
@@ -824,7 +929,7 @@ def delete_milestone_template(request, template_id):
         # Delete all Milestones with matching milestone_progress
         Milestone.objects.filter(milestone_progress=milestone_progress).delete()
         
-        # Delete the template
+        # Delete the templatecee
         template.delete()
         messages.success(request, 'Milestone template and related milestones deleted.')
         
@@ -868,16 +973,19 @@ def delete_deliverable_template(request, template_id):
     return redirect('settings')
 
 @login_required
-def edit_milestone_template(request, template_id):
+def edit_milestone_template(request, template_id, dt_id):
     if request.user.role not in ['admin', 'super_admin']:
         return HttpResponse('Unauthorized', status=403)
         
     if request.method == 'POST':
+        
+        # Milestone
         mt = get_object_or_404(MilestoneTemplate, id=template_id)
         mt.title = request.POST.get('title', mt.title)
         mt.description = request.POST.get('description', mt.description)
         mt.milestone_progress = request.POST.get('milestone_progress', mt.milestone_progress)
         mt.save()
+
         messages.success(request, 'Milestone template updated.')
         
     return redirect('settings')
@@ -897,3 +1005,4 @@ def edit_deliverable_template(request, template_id):
         messages.success(request, 'Deliverable template updated.')
         
     return redirect('settings')
+

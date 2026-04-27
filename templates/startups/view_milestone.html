@@ -264,10 +264,6 @@
             </div>
             {% endfor %}
 
-            {% if user.role == 'admin' or user.role == 'super_admin' %}
-            <div class="add-deliverable-btn" title="Add Deliverable">+</div>
-            <div class="add-deliverable-text">Add Deliverable</div>
-            {% endif %}
         </div>
     </div>
 
@@ -1283,37 +1279,27 @@
                     });
                     htmlBuilder += '</ul>';
                     incubateeLinkEl.innerHTML = htmlBuilder;
-
-                    if (isIncubatee) {
-                        // Incubatees can only Submit (Save changes). Show upload button to allow uploading more.
-                        btnSaveOnly.style.display = 'inline-block';
-                        btnSaveOnly.textContent = 'Submit';
-                        btnRevision.style.display = 'none';
-                        btnMarkDone.style.display = 'none';
-                        if (incubateeUploadWrapper) {
-                            incubateeUploadWrapper.style.display = 'block';
-                            const label = incubateeUploadWrapper.querySelector('label');
-                            if (label) label.textContent = 'Upload More Files';
-                        }
-                    } else {
-                        // Admins can verify
-                        btnSaveOnly.style.display = 'none';
-                        btnRevision.style.display = 'inline-block';
-                        btnMarkDone.style.display = 'inline-block';
-                    }
                 } else {
                     incubateeLinkEl.textContent = '📎 No File Submitted';
+                }
+
+                if (isIncubatee) {
                     btnSaveOnly.style.display = 'inline-block';
-                    if (isIncubatee) {
-                        btnSaveOnly.textContent = 'Submit';
-                        if (incubateeUploadWrapper) {
-                            incubateeUploadWrapper.style.display = 'block';
-                            const label = incubateeUploadWrapper.querySelector('label');
-                            if (label) label.textContent = 'Upload File';
-                        }
-                    }
+                    btnSaveOnly.textContent = 'Submit';
                     btnRevision.style.display = 'none';
                     btnMarkDone.style.display = 'none';
+                    if (incubateeUploadWrapper) {
+                        incubateeUploadWrapper.style.display = 'block';
+                        const label = incubateeUploadWrapper.querySelector('label');
+                        if (label) label.textContent = uploadFiles && uploadFiles.length > 0 ? 'Upload More Files' : 'Upload File';
+                    }
+                } else {
+                    btnSaveOnly.style.display = 'none';
+                    btnRevision.style.display = 'inline-block';
+                    btnMarkDone.style.display = 'inline-block';
+                    if (incubateeUploadWrapper) {
+                        incubateeUploadWrapper.style.display = 'none';
+                    }
                 }
 
                 // Set form actions to include deliverable id
